@@ -1,0 +1,14 @@
+# The clean-code limits (CONTRIBUTING.md "Code style"); the lints that read them are listed in
+# Cargo.toml's [lints.clippy]. An exception is `#[expect(clippy::<lint>, reason = "…")]` beside the code.
+
+# Functions over 40 code lines (20 is only a review trigger, not a lint).
+too-many-lines-threshold = 40
+# At most 4 parameters; beyond that pass a parameter object or the whole object.
+too-many-arguments-threshold = 4
+# Nesting at most 3 levels inside a body. Clippy counts the function body too, and an `impl` as one more level:
+# 4 flags a free function's 4th nested block and a method's 3rd. Most code here is free functions, so 4 gives them
+# exactly 3 (methods get one fewer).
+excessive-nesting-threshold = 4
+# No boolean flag parameters.
+max-fn-params-bools = 0
+max-struct-bools = 3

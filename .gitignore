@@ -1,0 +1,24 @@
+# Rust build output
+/target/
+/dist/
+**/*.rs.bk
+
+# Local diagnostics and coverage
+*.log
+/coverage/
+*.profraw
+*.profdata
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Editors' temporary copies and settings
+*.tmp.*
+.vscode/settings.json
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+Desktop.ini

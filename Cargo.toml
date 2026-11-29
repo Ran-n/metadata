@@ -1,0 +1,45 @@
+[package]
+name = "metadata"
+description = "Create, view, update and delete author and date headers in source files"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+license-file = "LICENSE"
+repository = "https://github.com/Ran-n/metadata"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
+
+[dev-dependencies]
+assert_cmd = "2"
+portable-pty = "0.9.0"
+predicates = "3"
+proptest = "1"
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+# The clean-code limits; their numbers are in clippy.toml. CI runs clippy with `-D warnings`, so each fails it.
+too_many_lines = "warn"
+too_many_arguments = "warn"
+excessive_nesting = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+mod_module_files = "warn"
+# An exception is `#[expect(..., reason = "...")]`: `#[allow]` and any lint attribute without a reason are refused.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+# One small static program: fat LTO and one codegen unit for size and speed; a CLI has no threads to report a panic
+# from, so aborting is fine.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
