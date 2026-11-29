@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/28 21:50:11.188842
-+ Revised: 	2026/11/29 20:39:14.915179
++ Revised: 	2026/11/29 20:44:53.168865
 */
 
 //! The binary in a real pseudo-terminal (ConPTY on Windows), started as a user would start it and driven by real key
@@ -40,8 +40,11 @@ fn run_command(command: CommandBuilder, keys: &[&str]) -> (u32, String) {
     drop(pty.slave);
     let output = drain(pty.master.try_clone_reader().expect("a reader"));
     let mut writer = pty.master.take_writer().expect("a writer");
-    // ConPTY starts by asking the terminal where its cursor is, and waits for the answer: top left
-    writer.write_all(CURSOR_AT_TOP_LEFT.as_bytes()).expect("the answer is sent");
+    // ConPTY starts by asking the terminal where its cursor is, and waits for the answer: top left. A Unix
+    // terminal asks nothing, and an answer sent there would be read as typed text.
+    if cfg!(windows) {
+        writer.write_all(CURSOR_AT_TOP_LEFT.as_bytes()).expect("the answer is sent");
+    }
     for key in keys {
         thread::sleep(BETWEEN_KEYS);
         writer.write_all(key.as_bytes()).and_then(|()| writer.flush()).expect("the key is typed");

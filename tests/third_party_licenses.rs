@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 20:04:29.078882
-+ Revised: 	2026/11/29 20:39:15.022248
++ Revised: 	2026/11/29 20:44:53.315854
 */
 
 //! `docs/third-party-licenses.md`, which the About section points to, lists every crate the program is built from,
@@ -20,7 +20,7 @@ const TITLE: &str = "# Third-party licenses\n";
 fn crate_rows() -> Vec<String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
     let out = Command::new(cargo)
-        .args(["tree", "--locked", "-e", "normal", "--target", "all", "--prefix", "none"])
+        .args(["tree", "--locked", "--color", "never", "-e", "normal", "--target", "all", "--prefix", "none"])
         .args(["--format", "{p}|{l}"])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()

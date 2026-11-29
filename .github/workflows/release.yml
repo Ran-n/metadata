@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/29 20:04:27.593779
-#+ Revised: 	2026/11/29 20:09:32.630396
+#+ Revised: 	2026/11/29 20:44:53.474889
 # ------------------------------------------------------------------------------
 
 # The release: on pushing the tag vX.Y.Z, test on every system, build every target's portable program and setup,
@@ -70,7 +70,7 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --locked --all-targets --all-features -- -D warnings
-      - run: cargo test --locked --all-targets
+      - run: cargo test --locked --all-targets --no-fail-fast
 
   build:
     name: Build ${{ matrix.target }}
