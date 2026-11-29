@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 20:04:29.078882
-+ Revised: 	2026/11/29 20:09:53.892808
++ Revised: 	2026/11/29 20:39:15.022248
 */
 
 //! `docs/third-party-licenses.md`, which the About section points to, lists every crate the program is built from,
@@ -65,9 +65,13 @@ fn the_third_party_license_list_matches_the_lock_file() {
         fs::write(&path, &expected).expect("written");
         return;
     }
+    let differs = file.lines().zip(expected.lines()).find(|(have, want)| have != want);
     assert!(
         file == expected,
-        "docs/third-party-licenses.md is stale: run METADATA_BLESS=1 cargo test --test third_party_licenses"
+        "docs/third-party-licenses.md is stale (first difference {differs:?}, {} lines against {}): run \
+         METADATA_BLESS=1 cargo test --test third_party_licenses",
+        file.lines().count(),
+        expected.lines().count()
     );
 }
 

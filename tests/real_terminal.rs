@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/28 21:50:11.188842
-+ Revised: 	2026/11/29 20:09:51.939294
++ Revised: 	2026/11/29 20:39:14.915179
 */
 
 //! The binary in a real pseudo-terminal (ConPTY on Windows), started as a user would start it and driven by real key
@@ -116,7 +116,8 @@ fn the_first_create_asks_for_the_author_in_the_terminal() -> io::Result<()> {
     let (code, drawn) = run_in_terminal(&["-c", &file_arg], &settings_in(&dir), &["Alba <a@example.com>\r"]);
     assert_eq!(code, 0, "{drawn}");
     assert!(drawn.contains("Author (Name <email>):"), "{drawn}");
-    assert!(fs::read_to_string(&file)?.contains("#+ Authors: \tAlba <a@example.com>\n"));
+    let created = fs::read_to_string(&file)?;
+    assert!(created.contains("#+ Authors: \tAlba <a@example.com>\n"), "{created:?}\n{drawn}");
     assert_eq!(fs::read_to_string(settings_in(&dir))?.lines().last(), Some("author = \"Alba <a@example.com>\""));
     Ok(())
 }

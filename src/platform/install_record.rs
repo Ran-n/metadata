@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 20:04:28.923036
-+ Revised: 	2026/11/29 20:09:46.664500
++ Revised: 	2026/11/29 20:39:14.729825
 */
 
 //! The installed-app record the Windows installer writes (Settings → Apps lists it, with its version). After an
@@ -42,7 +42,7 @@ pub fn correct_version(_key: &str, _exe: &Path, _version: &str) -> io::Result<bo
 }
 
 /// Whether `exe` is directly in `folder`, the two compared as the file system resolves them.
-#[cfg_attr(not(windows), expect(dead_code, reason = "only Windows has installer records"))]
+#[cfg_attr(all(not(windows), not(test)), expect(dead_code, reason = "only Windows has installer records"))]
 fn installed_in(folder: &Path, exe: &Path) -> bool {
     let parent = exe.parent().and_then(|parent| parent.canonicalize().ok());
     parent.is_some() && parent == folder.canonicalize().ok()
