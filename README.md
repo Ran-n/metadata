@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.504583
-+ Revised: 	2026/11/29 16:06:31.729111
++ Revised: 	2026/11/29 16:22:22.434324
 -->
 
 <div align="center">
@@ -107,9 +107,10 @@ It is one self-contained file: put it in a folder on your `PATH`, renamed to `me
 |--------|------|
 | Windows, x86-64 | `metadata-<version>-windows-x86_64-portable.exe` |
 | Linux, x86-64 | `metadata-<version>-linux-x86_64-portable` |
+| Linux, ARM64 | `metadata-<version>-linux-aarch64-portable` |
 
-Each file has a `.b3` BLAKE3 checksum beside it: `b3sum --check <file>.b3`. Builds for macOS and ARM, installers and
-signatures are not published yet.
+The Linux files are static, so they run on any distribution. Each file has a `.b3` BLAKE3 checksum beside it:
+`b3sum --check <file>.b3`. Builds for macOS and Windows on ARM, installers and signatures are not published yet.
 
 ---
 
