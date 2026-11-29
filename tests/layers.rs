@@ -1,11 +1,12 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 08:21:17.221857
-//+ Revised: 	2026/11/26 08:21:17.221857
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 08:21:17.221857
++ Revised: 	2026/11/29 20:09:51.618939
+*/
 
 //! Checks the dependency direction between the layers, which are modules of one crate and so not enforced by
-//! the build: `model` uses only itself, `platform` uses no other layer, `cli` never uses `app`.
+//! the build: `model` uses only itself, `platform` uses no other layer, `cli` never uses `app`, and `tools` (programs
+//! beside `metadata`) use only `model` and `platform`, and nothing uses them.
 
 use std::fs;
 use std::path::Path;
@@ -62,8 +63,16 @@ fn cli_never_uses_the_composition_root() {
 }
 
 #[test]
-fn every_layer_has_its_source() {
+fn tools_use_only_the_model_and_the_platform_and_nothing_uses_them() {
+    assert_layer_avoids("tools", &["crate::app", "crate::cli"]);
     for layer in ["app", "cli", "model", "platform"] {
+        assert_layer_avoids(layer, &["crate::tools"]);
+    }
+}
+
+#[test]
+fn every_layer_has_its_source() {
+    for layer in ["app", "cli", "model", "platform", "tools"] {
         assert!(!layer_sources(layer).is_empty(), "src/{layer}.rs is missing");
     }
 }

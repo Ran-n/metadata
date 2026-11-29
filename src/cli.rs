@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 08:21:16.939520
-//+ Revised: 	2026/11/29 16:05:58.910980
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 08:21:16.939520
++ Revised: 	2026/11/29 20:09:36.301183
+*/
 
 //! The command line: which flags exist, what they mean and the help text; and the settings screen (`form` is its
 //! state, `tui` draws it).
@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 use crate::model::config::{ConfigEditor, Switch};
 
+pub mod about;
 mod file_types;
 pub mod form;
 pub mod tui;
@@ -25,6 +26,7 @@ Usage: metadata <flag> <file>
   -d <file>   delete the header
   -h          show this help (also ?, -? and --help)
   -V          show the version (also --version)
+  --about     who made metadata, its license and where to find more
 
   --set-author \"Name <email>\"   save the author new headers name
   --repo-git-identity on|off     name a repository's own git user.name and user.email instead, where set
@@ -32,9 +34,13 @@ Usage: metadata <flag> <file>
   --config                       show every setting and the file that holds them
   --config edit [tui|text]       edit the settings on a screen here (tui) or in $VISUAL or $EDITOR (text: Notepad
                                  on Windows, vi elsewhere); without tui or text, the config_editor setting picks
+  --update [--yes]               install a newer release, after asking (--yes: without asking)
+  --update check                 say whether a newer release is out
+  --update skip                  stop the daily notice about the newest release, until a newer one
 
 The first -c asks for the author and saves it in %APPDATA%\\metadata\\config.toml on Windows and
 ~/.config/metadata/config.toml elsewhere (METADATA_CONFIG names another file); METADATA_AUTHOR overrides it.
+Run in a terminal, metadata looks for a newer release once a day (check_automatically = false turns it off).
 ";
 
 /// The help text, printed for `-h` and after a usage error: the flags, then the file types.
@@ -61,6 +67,7 @@ pub enum Action {
 pub enum Command {
     Help,
     Version,
+    About,
     Run(Action, PathBuf),
     SetAuthor(String),
     SetRepoGitIdentity(Switch),
@@ -69,6 +76,26 @@ pub enum Command {
     ShowConfig,
     /// Edit the settings with this editor, or the one the settings choose.
     EditConfig(Option<ConfigEditor>),
+    Update(UpdateAction),
+}
+
+/// What `--update` does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdateAction {
+    /// Install a newer release.
+    Install(Confirm),
+    /// Only say where this copy stands.
+    Check,
+    /// Stop offering the newest release.
+    Skip,
+}
+
+/// Whether installing asks first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Confirm {
+    Ask,
+    /// `--yes`.
+    Yes,
 }
 
 /// Why a command line couldn't be understood.
@@ -80,6 +107,7 @@ pub enum ParseError {
     NotOnOrOff(Option<String>),
     NotEdit(String),
     NotTuiOrText(String),
+    NotUpdateAction(String),
     ExtraArgument(String),
 }
 
@@ -93,6 +121,7 @@ impl fmt::Display for ParseError {
             Self::NotOnOrOff(None) => write!(f, "'--repo-git-identity' takes on or off"),
             Self::NotEdit(value) => write!(f, "'--config' takes nothing or edit, not '{value}'"),
             Self::NotTuiOrText(value) => write!(f, "'--config edit' takes tui or text, not '{value}'"),
+            Self::NotUpdateAction(value) => write!(f, "'--update' takes --yes, check or skip, not '{value}'"),
             Self::ExtraArgument(arg) => write!(f, "unexpected argument '{arg}'"),
         }
     }
@@ -125,8 +154,16 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, ParseErr
 /// The long flags, which read or change the settings.
 fn parse_setting(flag: &str, mut args: impl Iterator<Item = String>) -> Result<Command, ParseError> {
     let command = match flag {
+        "--about" => Command::About,
         "--author" => Command::ShowAuthor(args.next().map(PathBuf::from)),
         "--config" => parse_config(&mut args)?,
+        "--update" => Command::Update(match args.next().as_deref() {
+            None => UpdateAction::Install(Confirm::Ask),
+            Some("--yes") => UpdateAction::Install(Confirm::Yes),
+            Some("check") => UpdateAction::Check,
+            Some("skip") => UpdateAction::Skip,
+            Some(other) => return Err(ParseError::NotUpdateAction(other.to_owned())),
+        }),
         "--set-author" => Command::SetAuthor(args.next().ok_or(ParseError::MissingAuthor)?),
         "--repo-git-identity" => match args.next().as_deref() {
             Some("on") => Command::SetRepoGitIdentity(Switch::On),
@@ -180,6 +217,31 @@ mod tests {
         for flag in ["-h", "?", "-?", "--help"] {
             assert_eq!(parse_strs(&[flag]), Ok(Command::Help), "{flag}");
         }
+    }
+
+    #[test]
+    fn update_takes_yes_check_or_skip() {
+        let cases = [
+            (&["--update"][..], UpdateAction::Install(Confirm::Ask)),
+            (&["--update", "--yes"][..], UpdateAction::Install(Confirm::Yes)),
+            (&["--update", "check"][..], UpdateAction::Check),
+            (&["--update", "skip"][..], UpdateAction::Skip),
+        ];
+        for (args, action) in cases {
+            assert_eq!(parse_strs(args), Ok(Command::Update(action)), "{args:?}");
+        }
+        assert_eq!(parse_strs(&["--update", "now"]), Err(ParseError::NotUpdateAction("now".into())));
+        assert_eq!(parse_strs(&["--update", "check", "x"]), Err(ParseError::ExtraArgument("x".into())));
+        assert_eq!(
+            ParseError::NotUpdateAction("now".into()).to_string(),
+            "'--update' takes --yes, check or skip, not 'now'"
+        );
+    }
+
+    #[test]
+    fn about_takes_nothing_after_it() {
+        assert_eq!(parse_strs(&["--about"]), Ok(Command::About));
+        assert_eq!(parse_strs(&["--about", "x"]), Err(ParseError::ExtraArgument("x".into())));
     }
 
     #[test]

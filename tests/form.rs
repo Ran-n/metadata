@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:50:11.109739
-//+ Revised: 	2026/11/29 00:04:34.768624
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:50:11.109739
++ Revised: 	2026/11/29 20:09:51.334801
+*/
 
 //! The settings screen's state with no terminal: moving between rows, switching and typing values in place, saving,
 //! and leaving with changes not saved.
@@ -220,4 +220,41 @@ fn keys_with_no_meaning_on_a_row_do_nothing() {
         assert_eq!(form.handle(key), Effect::Nothing, "{key:?}");
     }
     assert_eq!((form.focus(), form.mode(), form.is_changed()), (Field::Name, &Mode::Browsing, false));
+}
+
+#[test]
+fn update_rows_show_only_with_updates_and_the_last_one_is_as_far_as_down_goes() {
+    let form = Form::new(Settings::default(), About::default());
+    assert_eq!(form.fields(), &Field::WITHOUT_UPDATES);
+    let mut form = form.with_updates("not checked yet".into());
+    assert_eq!(form.fields(), &Field::ALL);
+    press(&mut form, &[Key::Down; 10]);
+    assert_eq!((form.focus(), form.value(Field::Updates)), (Field::Updates, "not checked yet".to_owned()));
+}
+
+#[test]
+fn enter_on_updates_asks_for_a_check_and_the_answer_replaces_the_line() {
+    let mut form = Form::new(Settings::default(), About::default()).with_updates("not checked yet".into());
+    press(&mut form, &[Key::Down; 6]);
+    assert_eq!(form.handle(Key::Enter), Effect::CheckUpdates);
+    form.checking();
+    assert_eq!(form.status(), Some(&Status::Info("looking for a new release…".into())));
+    form.checked("metadata 9.0.0 is available".into());
+    assert_eq!((form.value(Field::Updates), form.status()), ("metadata 9.0.0 is available".into(), None));
+    assert!(!form.is_changed(), "a check changes no setting");
+}
+
+#[test]
+fn the_daily_check_flips_and_a_skip_is_cleared_but_nothing_is_cleared_twice() {
+    let saved = Settings { skipped_version: Some("9.0.0".into()), ..Settings::default() };
+    let mut form = Form::new(saved, About::default()).with_updates(String::new());
+    press(&mut form, &[Key::Down, Key::Down, Key::Down, Key::Down, Key::Enter]);
+    assert_eq!(form.value(Field::CheckAutomatically), "off");
+    press(&mut form, &[Key::Down]);
+    assert_eq!(form.value(Field::SkippedVersion), "9.0.0");
+    press(&mut form, &[Key::Enter]);
+    assert_eq!(form.value(Field::SkippedVersion), "none");
+    assert!(form.is_field_changed(Field::SkippedVersion) && form.is_field_changed(Field::CheckAutomatically));
+    press(&mut form, &[Key::Enter]);
+    assert_eq!(form.status(), Some(&Status::Info("no release is skipped".into())));
 }

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 08:21:16.870058
-//+ Revised: 	2026/11/29 16:05:59.066933
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 08:21:16.870058
++ Revised: 	2026/11/29 20:09:33.973142
+*/
 
 //! The composition root: reads the command line, runs the command on the file and reports the result.
 //!
@@ -13,6 +13,7 @@ use std::ffi::OsStr;
 use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::Instant;
 
 use crate::cli::{self, Action, Command};
 use crate::model::filetype;
@@ -23,8 +24,9 @@ use crate::platform;
 mod context;
 mod failure;
 mod settings;
+mod update;
 
-pub use context::{Context, Editor, Prompt, SystemEditor, Terminal};
+pub use context::{AutomaticCheck, Context, Editor, Program, Prompt, Replaced, SystemEditor, Terminal, ThisProgram};
 use failure::Failure;
 pub use settings::AUTHOR_VARIABLE;
 
@@ -50,21 +52,46 @@ enum Outcome {
     WrittenWithNote(String),
 }
 
-/// Runs the command given by `args` (without the program name) and returns the process exit code.
+/// Runs the command given by `args` (without the program name) and returns the process exit code. When it is due,
+/// the daily update check runs alongside the command (see `update::notice`).
 pub fn run<O: Write, E: Write>(
     args: impl IntoIterator<Item = String>,
     streams: &mut Streams<O, E>,
     context: &mut Context<'_>,
 ) -> ExitCode {
-    match cli::parse(args) {
+    let command = cli::parse(args);
+    let pending = match &command {
+        Ok(Command::Help | Command::Version | Command::About | Command::Update(_)) | Err(_) => None,
+        Ok(_) => update::start(context),
+    };
+    let code = dispatch(command, streams, context);
+    update::finish(pending, Instant::now(), &mut streams.err);
+    code
+}
+
+/// Runs the parsed command.
+fn dispatch<O: Write, E: Write>(
+    command: Result<Command, cli::ParseError>,
+    streams: &mut Streams<O, E>,
+    context: &mut Context<'_>,
+) -> ExitCode {
+    match command {
         Ok(Command::Help) => write_or_fail(&mut streams.out, &cli::help()),
         Ok(Command::Version) => write_or_fail(&mut streams.out, &cli::version()),
+        Ok(Command::About) => {
+            let lines = cli::about::lines(&update::build_line(&update::build(context.var)));
+            write_or_fail(&mut streams.out, &lines.iter().map(|line| format!("{line}\n")).collect::<String>())
+        }
         Ok(Command::Run(action, file)) => report(execute(action, &file, context), streams),
         Ok(Command::SetAuthor(author)) => report(settings::set_author(context, &author), streams),
         Ok(Command::ShowAuthor(file)) => report(settings::show_author(context, file.as_deref()), streams),
         Ok(Command::SetRepoGitIdentity(on)) => report(settings::set_repo_git_identity(context, on), streams),
         Ok(Command::ShowConfig) => report(settings::show_config(context), streams),
         Ok(Command::EditConfig(editor)) => report(settings::edit_config(context, editor), streams),
+        Ok(Command::Update(action)) => {
+            let result = update::update(context, action, &mut streams.err);
+            report(result, streams)
+        }
         Err(error) => {
             let message = format!("error: {error}\n\n{}", cli::help());
             write_or_fail(&mut streams.err, &message);

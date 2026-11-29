@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:50:11.160977
-//+ Revised: 	2026/11/29 00:04:34.825073
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:50:11.160977
++ Revised: 	2026/11/29 20:09:49.824527
+*/
 
 //! `--config edit` on the settings screen, in-process: which editor opens, saving only the lines that changed, and
 //! never overwriting a file that changed meanwhile. The screen is the real loop on a test backend fed scripted keys.
@@ -81,7 +81,7 @@ fn saving_rewrites_only_the_changed_lines_and_keeps_comments() {
     let saved = place.read_settings().expect("saved");
     assert_eq!(saved, "# mine\nauthor = \"Alba <a@example.com>\"\nconfig_editor = \"text\"\n");
     assert_eq!(config::config_editor(&saved), Ok(ConfigEditor::Text));
-    assert!(ran.out.contains("  config_editor      text\n"), "the new settings are printed: {}", ran.out);
+    assert!(ran.out.contains("  config_editor        text\n"), "the new settings are printed: {}", ran.out);
     assert!(ran.screen.last_frame.contains("saved"));
 }
 
@@ -132,4 +132,62 @@ fn the_real_screen_needs_a_terminal() {
     let mut command = Command::cargo_bin("metadata").expect("the metadata binary is built");
     command.env("METADATA_CONFIG", dir.path().join("config.toml")).args(["--config", "edit"]);
     command.assert().code(1).stderr(contains("needs a terminal; metadata --config edit text opens your text editor"));
+}
+
+// ---- updates ----
+
+/// The overrides that make the run a release build; the forges are at a port nothing listens on.
+const RELEASE_BUILD: [(&str, &str); 3] = [
+    ("METADATA_RELEASE_TARGET", "linux-x86_64"),
+    ("METADATA_UPDATE_SOURCES", "http://127.0.0.1:9/github|http://127.0.0.1:9/gitlab"),
+    ("METADATA_UPDATE_DIR", "unused-update-folder"),
+];
+
+#[test]
+fn a_build_from_source_shows_no_update_rows() {
+    let place = Place::new();
+    let ran = place.edit_on_screen(keys(&[Key::Char('q')]));
+    assert!(!ran.screen.last_frame.contains("check_automatically"), "{}", ran.screen.last_frame);
+    assert!(ran.screen.last_frame.contains("Build      built from source"), "{}", ran.screen.last_frame);
+    assert!(
+        ran.screen.last_frame.contains("Publisher  Made by Breren, https://breren.com"),
+        "{}",
+        ran.screen.last_frame
+    );
+}
+
+#[test]
+fn a_release_build_checks_for_updates_from_its_row() {
+    let place = Place::new();
+    let mut presses = keys(&[Key::Down; 6]);
+    presses.extend(keys(&[Key::Enter, Key::Char('q')]));
+    let ran = place.run(&["--config", "edit"], &RELEASE_BUILD, Script { presses, ..Script::default() });
+    let frame = &ran.screen.last_frame;
+    assert!(frame.contains("Build      the linux-x86_64 release build"), "{frame}");
+    assert!(frame.contains("> updates              Couldn't check for updates: GitHub:"), "{frame}");
+}
+
+#[test]
+fn the_daily_check_and_a_skip_are_changed_on_the_screen() {
+    let place = Place::new();
+    place.write_settings("skipped_version = \"9.0.0\"\n");
+    let mut presses = keys(&[Key::Down; 4]);
+    presses.extend(keys(&[Key::Enter, Key::Down, Key::Enter, Key::Save, Key::Char('q')]));
+    let ran = place.run(&["--config", "edit"], &RELEASE_BUILD, Script { presses, ..Script::default() });
+    assert_eq!(ran.code, ExitCode::SUCCESS, "{}", ran.err);
+    assert_eq!(place.read_settings().as_deref(), Some("check_automatically = false\n"));
+    assert!(ran.out.contains("  check_automatically  false\n  skipped_version      none\n"), "{}", ran.out);
+}
+
+#[test]
+fn a_release_build_that_cannot_check_says_why_under_the_rows() {
+    let place = Place::new();
+    let vars = [("METADATA_RELEASE_TARGET", "linux-x86_64"), ("METADATA_UPDATE_KEY", "not a key")];
+    let ran = place.run(&["--config", "edit"], &vars, Script { presses: keys(&[Key::Char('q')]), ..Script::default() });
+    assert!(
+        ran.screen.last_frame.contains("a release build that can't check for updates: Couldn't"),
+        "{}",
+        ran.screen.last_frame
+    );
+    assert!(!ran.screen.last_frame.contains("check_automatically"), "no update rows without a working setup");
 }

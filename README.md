@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.504583
-+ Revised: 	2026/11/29 16:22:22.434324
++ Revised: 	2026/11/29 20:09:32.846790
 -->
 
 <div align="center">
@@ -81,7 +81,7 @@ line comments.
 | `.php`, `.css` | one `/* … */` block, below `<?php` or `@charset` | — |
 | `.md`, HTML, XML, SVG, XAML, project files, Vue, Svelte | one `<!-- … -->` block (hidden when Markdown is rendered), below `<?xml` | — |
 | PowerShell, Lua, Haskell, Elm, Julia, Nim, Lisp, Scheme, Racket | one block: `<# #>`, `--[[ ]]`, `{- -}`, `#= =#`, `#[ ]#`, `#\| \|#` | — |
-| `.ini`, `.asm`, Clojure, Emacs Lisp | `;+` comment lines | — |
+| `.ini`, `.iss` (Inno Setup), `.asm`, Clojure, Emacs Lisp | `;+` comment lines | — |
 | `.tex`, `.sty`, Erlang | `%+` comment lines | — |
 | `.bat`, `.cmd` | `::+` comment lines (not echoed), below `@echo off` | — |
 | `.vim` | `"+` comment lines | — |
@@ -101,16 +101,52 @@ in the current style, keeping its Authors and Created.
 
 Download the program for your system from the [latest release](https://github.com/Ran-n/metadata/releases/latest)
 (also on [GitLab](https://gitlab.com/Ran-n/metadata/-/releases) and [Codeberg](https://codeberg.org/ran-n/metadata/releases)).
-It is one self-contained file: put it in a folder on your `PATH`, renamed to `metadata` (`metadata.exe` on Windows).
+Each system has a setup and a portable program:
 
-| System | File |
-|--------|------|
-| Windows, x86-64 | `metadata-<version>-windows-x86_64-portable.exe` |
-| Linux, x86-64 | `metadata-<version>-linux-x86_64-portable` |
-| Linux, ARM64 | `metadata-<version>-linux-aarch64-portable` |
+| System | Setup | Portable |
+|--------|-------|----------|
+| Windows, x86-64 | `metadata-<version>-windows-x86_64-setup.exe` | `metadata-<version>-windows-x86_64-portable.exe` |
+| Windows, ARM64 | `metadata-<version>-windows-aarch64-setup.exe` | `metadata-<version>-windows-aarch64-portable.exe` |
+| Linux, x86-64 | `metadata-<version>-linux-x86_64-setup.sh` | `metadata-<version>-linux-x86_64-portable` |
+| Linux, ARM64 | `metadata-<version>-linux-aarch64-setup.sh` | `metadata-<version>-linux-aarch64-portable` |
+| macOS, Intel | `metadata-<version>-macos-x86_64-setup.sh` | `metadata-<version>-macos-x86_64-portable` |
+| macOS, Apple silicon | `metadata-<version>-macos-aarch64-setup.sh` | `metadata-<version>-macos-aarch64-portable` |
 
-The Linux files are static, so they run on any distribution. Each file has a `.b3` BLAKE3 checksum beside it:
-`b3sum --check <file>.b3`. Builds for macOS and Windows on ARM, installers and signatures are not published yet.
+- **Setup:** on Windows, run it; it installs for you alone (no administrator), puts metadata on your `PATH` and adds a
+  Start menu entry that opens its settings. On Linux and macOS, run `sh metadata-<version>-<system>-setup.sh`: it
+  installs `~/.local/bin/metadata` without sudo and puts that folder on your `PATH`; `--uninstall` removes it.
+  Uninstalling keeps your settings.
+- **Portable:** one self-contained file; put it in a folder on your `PATH`, renamed to `metadata` (`metadata.exe` on
+  Windows). On Linux and macOS, `chmod +x` it first. The Linux programs are static, so they run on any distribution.
+
+Both update themselves the same way (below). The 0.1.0 release had portable programs for Windows x86-64 and Linux
+only.
+
+### Check a download
+
+Each file has a BLAKE3 checksum (`.b3`) and a signature (`.minisig`) beside it. Check the checksum with
+`b3sum --check <file>.b3`, and the signature with [minisign](https://jedisct1.github.io/minisign/) and either of
+metadata's release keys:
+
+```sh
+minisign -Vm <file> -P RWRKrCRL/fxNMdjg6BysDaf1kETuguKXbyGeISR5PhemsSLXxCP3CThy
+minisign -Vm <file> -P RWSb07wwO5dHDjhDynaqHaTkwgKSdS3yba8cXH27ylk/RdbV1v9WZ2g3
+```
+
+The first key signs every release; the second is a backup kept apart from it. The 0.1.0 files were published before
+the keys existed and have checksums only.
+
+### Updates
+
+`metadata --update` installs a newer release, after asking (`--update --yes` doesn't ask); `metadata --update check`
+only says whether one is out. Run in a terminal, metadata also looks once a day and prints one line when a new release
+is out; `metadata --update skip` silences that line until a newer one, and `check_automatically = false` in the
+settings (`metadata --config edit`) turns the daily look off. A download is installed only when its signature and
+checksum hold. A copy built from source never updates itself.
+
+**Privacy:** the daily look asks GitHub and GitLab for the latest release, sending only the address and
+`User-Agent: metadata/<version>`: nothing about you, your files or your computer. It never runs in hooks, pipes or
+scripts.
 
 ---
 
@@ -175,7 +211,9 @@ Contributions are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Cont
 
 | Document | What's in it |
 | --- | --- |
-| [Design decisions](docs/design-decisions.md) | How the code is laid out and why, flags, exit codes |
+| [Design decisions](docs/design-decisions.md) | How the code is laid out and why, flags, exit codes, the updater |
+| [Releases](docs/releases.md) | Building, signing and publishing a release; the release keys |
+| [Third-party licenses](docs/third-party-licenses.md) | Every crate metadata is built from, with its license |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to report bugs, suggest features and submit changes |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [CONTRIBUTORS](CONTRIBUTORS) | Who owns the project and shares its revenue |
@@ -187,7 +225,9 @@ Contributions are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Cont
 ## License
 
 [PayBack License (PBL) v2.0](LICENSE): free for personal and non-commercial use; commercial use shares revenue with the
-contributors.
+contributors. `metadata --about` (also at the bottom of the settings screen) names the build, the author, the
+license and these links. metadata is built from open-source crates, each under its own license: see
+[Third-party licenses](docs/third-party-licenses.md).
 
 ---
 

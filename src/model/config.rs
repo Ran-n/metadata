@@ -1,15 +1,17 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 18:50:40.964468
-//+ Revised: 	2026/11/28 21:50:11.216270
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 18:50:40.964468
++ Revised: 	2026/11/29 20:09:37.637462
+*/
 
-//! The settings file as text: a small TOML subset with three keys.
+//! The settings file as text: a small TOML subset with five keys.
 //!
 //! - `author = "Name <email>"`: the author new headers name.
 //! - `repo_git_identity = true`: name the repository's own git identity instead, where it has one.
 //! - `config_editor = "tui"`: what `metadata --config edit` opens, the settings screen (`"tui"`) or a text editor
 //!   (`"text"`).
+//! - `check_automatically = true`: check for a new release once a day, when run in a terminal (`updates`).
+//! - `skipped_version = "1.2.3"`: a release the user doesn't want to hear about (`updates`).
 //!
 //! Only the line of the key being set is rewritten; every other line (comments, other keys) is kept as it is.
 
@@ -17,9 +19,12 @@ use std::fmt;
 
 mod ignored;
 mod syntax;
+mod updates;
 
 pub use ignored::{Ignored, ignored};
 use syntax::{key_line, parse_string, quote, with_line, without_comment};
+use updates::{CHECK_AUTOMATICALLY, SKIPPED_VERSION};
+pub use updates::{check_automatically, skipped_version, with_check_automatically, with_skipped_version};
 
 /// The key that holds the author of new headers.
 const AUTHOR: &str = "author";
@@ -28,7 +33,7 @@ const REPO_GIT_IDENTITY: &str = "repo_git_identity";
 /// The key that chooses what `--config edit` opens.
 const CONFIG_EDITOR: &str = "config_editor";
 /// Every key the settings know.
-const KEYS: [&str; 3] = [AUTHOR, REPO_GIT_IDENTITY, CONFIG_EDITOR];
+const KEYS: [&str; 5] = [AUTHOR, REPO_GIT_IDENTITY, CONFIG_EDITOR, CHECK_AUTOMATICALLY, SKIPPED_VERSION];
 /// What `metadata --config edit` opens when there is no settings file yet: every key, commented out. Its first line
 /// also starts a settings file that a flag writes from scratch.
 pub const TEMPLATE: &str = "\
@@ -43,6 +48,12 @@ pub const TEMPLATE: &str = "\
 
 # What metadata --config edit opens: \"tui\", the settings screen, or \"text\", this file in $VISUAL or $EDITOR.
 # config_editor = \"tui\"
+
+# false: never look for a new release on your own; metadata --update still does.
+# check_automatically = true
+
+# A release you don't want to hear about until a newer one: metadata --update skip sets it.
+# skipped_version = \"1.2.3\"
 ";
 
 /// Whether a repository's own git identity comes before the saved author.
@@ -92,23 +103,36 @@ pub struct Settings {
     pub author: Option<String>,
     pub repo_git_identity: Switch,
     pub config_editor: ConfigEditor,
+    pub check_automatically: Switch,
+    pub skipped_version: Option<String>,
 }
 
 impl Default for Settings {
     /// What a missing settings file means.
     fn default() -> Self {
-        Self { author: None, repo_git_identity: Switch::Off, config_editor: ConfigEditor::Tui }
+        Self {
+            author: None,
+            repo_git_identity: Switch::Off,
+            config_editor: ConfigEditor::Tui,
+            check_automatically: Switch::On,
+            skipped_version: None,
+        }
     }
 }
 
 /// Every setting in `text`, or the first line that doesn't hold what its key needs.
 pub fn parse(text: &str) -> Result<Settings, BadLine> {
-    let config_editor = config_editor(text)?;
-    Ok(Settings { author: author(text)?, repo_git_identity: repo_git_identity(text)?, config_editor })
+    Ok(Settings {
+        author: author(text)?,
+        repo_git_identity: repo_git_identity(text)?,
+        config_editor: config_editor(text)?,
+        check_automatically: check_automatically(text)?,
+        skipped_version: skipped_version(text)?,
+    })
 }
 
 /// `text` with the settings that differ between `old` and `new` rewritten, each on its own line; a cleared author
-/// leaves its line as it was.
+/// leaves its line as it was, and a cleared skip removes its line.
 pub fn with_changes(text: &str, old: &Settings, new: &Settings) -> String {
     let mut text = text.to_owned();
     if let Some(author) = new.author.as_deref().filter(|_| new.author != old.author) {
@@ -119,6 +143,12 @@ pub fn with_changes(text: &str, old: &Settings, new: &Settings) -> String {
     }
     if new.config_editor != old.config_editor {
         text = with_config_editor(&text, new.config_editor);
+    }
+    if new.check_automatically != old.check_automatically {
+        text = with_check_automatically(&text, new.check_automatically);
+    }
+    if new.skipped_version != old.skipped_version {
+        text = with_skipped_version(&text, new.skipped_version.as_deref());
     }
     text
 }

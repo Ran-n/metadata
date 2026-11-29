@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:23:10.631081
-//+ Revised: 	2026/11/28 21:50:11.406333
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:23:10.631081
++ Revised: 	2026/11/29 20:09:48.320962
+*/
 
 //! `--config` and `--config edit` in-process: the summary of every setting, and editing a copy that replaces the
 //! settings only when it reads correctly. The editor and the answers are scripted.
@@ -25,7 +25,7 @@ fn without_a_file_every_setting_shows_its_default() {
     let ran = place.show(&[]);
     assert_eq!(ran.code, ExitCode::SUCCESS);
     let expected = format!(
-        "{}  (not created yet)\n  author             not set: the first -c asks for it\n  repo_git_identity  false\n  config_editor      tui\n",
+        "{}  (not created yet)\n  author               not set: the first -c asks for it\n  repo_git_identity    false\n  config_editor        tui\n  check_automatically  true\n  skipped_version      none\n",
         place.settings().display()
     );
     assert_eq!(ran.out, expected);
@@ -42,10 +42,12 @@ fn the_file_values_the_variable_and_ignored_lines_are_shown() {
     assert_eq!(
         &lines[1..],
         [
-            "  author             Alba",
-            "                     (METADATA_AUTHOR overrides it with Vera)",
-            "  repo_git_identity  true",
-            "  config_editor      tui",
+            "  author               Alba",
+            "                       (METADATA_AUTHOR overrides it with Vera)",
+            "  repo_git_identity    true",
+            "  config_editor        tui",
+            "  check_automatically  true",
+            "  skipped_version      none",
             "  line 3 is ignored: there is no setting 'autor'",
             "  line 4 is ignored: line 1 already sets author",
             "  line 5 is ignored: it isn't a setting (key = value)",
@@ -72,7 +74,7 @@ fn a_first_edit_starts_from_every_setting_commented_out_and_saves_the_result() {
     let template = &ran.editor.opened_with[0];
     assert!(template.contains("# author = \"Name <email>\"\n") && template.contains("# repo_git_identity = false\n"));
     assert_eq!(place.read_settings().as_deref(), Some("author = \"Alba <a@example.com>\"\n"));
-    assert!(ran.out.contains("  author             Alba <a@example.com>\n"), "{}", ran.out);
+    assert!(ran.out.contains("  author               Alba <a@example.com>\n"), "{}", ran.out);
     assert!(!place.draft().exists(), "the edited copy is removed");
 }
 

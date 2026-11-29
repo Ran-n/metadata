@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:50:10.863413
-//+ Revised: 	2026/11/29 00:04:34.704646
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:50:10.863413
++ Revised: 	2026/11/29 20:09:36.959825
+*/
 
 //! The settings screen as state, with no terminal: the settings being edited, the row in focus, what is being typed
 //! and what each key does. The screen (`tui`) only draws a `Form` and feeds it keys, so every behaviour here is tested
@@ -52,6 +52,8 @@ pub enum Effect {
     Nothing,
     /// Save [`Form::settings`], then report back with [`Form::saved`].
     Save,
+    /// Look for a new release, then report back with [`Form::checked`].
+    CheckUpdates,
     Quit,
 }
 
@@ -69,6 +71,8 @@ pub struct About {
     pub path: String,
     /// Lines such as "METADATA_AUTHOR overrides it" or an ignored line of the file.
     pub notes: Vec<String>,
+    /// The About section, shown last.
+    pub program: Vec<String>,
 }
 
 /// The settings screen's state.
@@ -81,13 +85,39 @@ pub struct Form {
     mode: Mode,
     status: Option<Status>,
     quit_after_save: bool,
+    /// Where this copy stands, on a release build; `None` hides the update rows.
+    updates: Option<String>,
 }
 
 impl Form {
     /// The screen for the settings `saved` (as they are on disk), with the first row in focus.
     pub fn new(saved: Settings, about: About) -> Self {
         let current = saved.clone();
-        Self { about, saved, current, focus: 0, mode: Mode::Browsing, status: None, quit_after_save: false }
+        let (focus, mode, status) = (0, Mode::Browsing, None);
+        Self { about, saved, current, focus, mode, status, quit_after_save: false, updates: None }
+    }
+
+    /// The same screen with the update rows, `line` saying where this copy stands.
+    #[must_use]
+    pub fn with_updates(mut self, line: String) -> Self {
+        self.updates = Some(line);
+        self
+    }
+
+    /// The rows shown, top to bottom.
+    pub fn fields(&self) -> &'static [Field] {
+        if self.updates.is_some() { &Field::ALL } else { &Field::WITHOUT_UPDATES }
+    }
+
+    /// Takes the line a check for updates gave.
+    pub fn checked(&mut self, line: String) {
+        self.updates = Some(line);
+        self.status = None;
+    }
+
+    /// Says a check is under way, until it reports back.
+    pub fn checking(&mut self) {
+        self.status = Some(Status::Info("looking for a new release…".to_owned()));
     }
 
     pub fn about(&self) -> &About {
@@ -100,7 +130,7 @@ impl Form {
     }
 
     pub fn focus(&self) -> Field {
-        Field::ALL[self.focus]
+        self.fields()[self.focus]
     }
 
     pub fn mode(&self) -> &Mode {
@@ -123,7 +153,10 @@ impl Form {
 
     /// How `field`'s value reads on the screen.
     pub fn value(&self, field: Field) -> String {
-        value(&self.current, field)
+        match (field, &self.updates) {
+            (Field::Updates, Some(line)) => line.clone(),
+            _ => value(&self.current, field),
+        }
     }
 
     /// Applies `key` and says what the screen must do next.
@@ -162,8 +195,8 @@ impl Form {
     fn browse(&mut self, key: Key) -> Effect {
         match key {
             Key::Up | Key::Char('k') => self.focus = self.focus.saturating_sub(1),
-            Key::Down | Key::Char('j') => self.focus = (self.focus + 1).min(Field::ALL.len() - 1),
-            Key::Enter | Key::Char(' ') => self.change(),
+            Key::Down | Key::Char('j') => self.focus = (self.focus + 1).min(self.fields().len() - 1),
+            Key::Enter | Key::Char(' ') => return self.change(),
             Key::Save | Key::Char('s') => return self.save(),
             Key::Escape | Key::Char('q') if self.is_changed() => self.mode = Mode::Leaving,
             Key::Escape | Key::Char('q') => return Effect::Quit,
@@ -172,8 +205,9 @@ impl Form {
         Effect::Nothing
     }
 
-    /// Enter on a row: start typing the name or e-mail, or flip a switch. The e-mail needs a name first.
-    fn change(&mut self) {
+    /// Enter on a row: start typing the name or e-mail, flip a switch, stop skipping, or check for updates. The
+    /// e-mail needs a name first.
+    fn change(&mut self) -> Effect {
         let part = parts(&self.current);
         match self.focus() {
             Field::Name => self.mode = Mode::Typing(Line::new(part.map(|(name, _)| name).unwrap_or_default())),
@@ -181,19 +215,21 @@ impl Form {
                 self.status = Some(Status::Error("type the name first: the e-mail goes after it".to_owned()));
             }
             Field::Email => self.mode = Mode::Typing(Line::new(part.and_then(|(_, email)| email).unwrap_or_default())),
-            Field::RepoGitIdentity => {
-                self.current.repo_git_identity = match self.current.repo_git_identity {
-                    Switch::On => Switch::Off,
-                    Switch::Off => Switch::On,
-                };
-            }
+            Field::RepoGitIdentity => self.current.repo_git_identity = flipped(self.current.repo_git_identity),
             Field::ConfigEditor => {
                 self.current.config_editor = match self.current.config_editor {
                     ConfigEditor::Tui => ConfigEditor::Text,
                     ConfigEditor::Text => ConfigEditor::Tui,
                 };
             }
+            Field::CheckAutomatically => self.current.check_automatically = flipped(self.current.check_automatically),
+            Field::SkippedVersion if self.current.skipped_version.is_none() => {
+                self.status = Some(Status::Info("no release is skipped".to_owned()));
+            }
+            Field::SkippedVersion => self.current.skipped_version = None,
+            Field::Updates => return Effect::CheckUpdates,
         }
+        Effect::Nothing
     }
 
     /// Enter or Ctrl+S while typing: keeps the name or e-mail unless it can't be kept, and Ctrl+S saves too.
@@ -233,5 +269,12 @@ impl Form {
             }
             _ => Effect::Nothing,
         }
+    }
+}
+
+fn flipped(switch: Switch) -> Switch {
+    match switch {
+        Switch::On => Switch::Off,
+        Switch::Off => Switch::On,
     }
 }

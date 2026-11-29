@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:23:10.679974
-//+ Revised: 	2026/11/28 21:50:11.485849
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:23:10.679974
++ Revised: 	2026/11/29 20:09:52.197979
+*/
 
 //! Runs `app::run` in-process for the `--config` tests: a temporary settings folder, a scripted editor, scripted
 //! answers and the real settings screen on a test backend fed scripted keys, and what the run printed and did.
@@ -13,7 +13,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use metadata::app::{Context, Editor, Prompt, Streams, run};
+use metadata::app::{AutomaticCheck, Context, Editor, Program, Prompt, Replaced, Streams, run};
 use metadata::cli::form::{Form, Key};
 use metadata::cli::tui::{Save, SettingsScreen, run_loop};
 use ratatui::Terminal;
@@ -65,6 +65,15 @@ impl Prompt for Answers {
     }
 }
 
+/// A program no settings test replaces.
+pub struct NoProgram;
+
+impl Program for NoProgram {
+    fn replace_with(&mut self, _: &Path, _: &str) -> Result<Replaced, (PathBuf, io::Error)> {
+        Err((PathBuf::from("none"), io::Error::other("no program is replaced in these tests")))
+    }
+}
+
 /// What happens next while the settings screen is open.
 pub enum Press {
     Key(Key),
@@ -72,7 +81,7 @@ pub enum Press {
     Overwrite(&'static str),
 }
 
-/// The real screen loop on an 80×16 test backend, fed scripted presses; keeps the last frame drawn and the form as
+/// The real screen loop on an 80×30 test backend (tall enough for the About section), fed scripted presses; keeps the last frame drawn and the form as
 /// it ended.
 pub struct Screen {
     presses: VecDeque<Press>,
@@ -85,7 +94,7 @@ pub struct Screen {
 impl SettingsScreen for Screen {
     fn edit(&mut self, form: Form, save: Save<'_>) -> io::Result<()> {
         self.opened = true;
-        let mut terminal = Terminal::new(TestBackend::new(80, 16)).expect("a test terminal");
+        let mut terminal = Terminal::new(TestBackend::new(80, 30)).expect("a test terminal");
         let (presses, settings) = (&mut self.presses, &self.settings);
         let mut next = || match presses.pop_front() {
             Some(Press::Key(key)) => Ok(Some(key)),
@@ -165,7 +174,14 @@ impl Place {
         let presses = script.presses.into();
         let mut screen =
             Screen { presses, settings: self.settings(), opened: false, last_frame: String::new(), form: None };
-        let mut context = Context { var: &var, prompt: &mut prompt, editor: &mut editor, screen: &mut screen };
+        let mut context = Context {
+            var: &var,
+            prompt: &mut prompt,
+            editor: &mut editor,
+            screen: &mut screen,
+            program: &mut NoProgram,
+            automatic_check: AutomaticCheck::Off,
+        };
         let code = run(args.iter().map(|arg| (*arg).to_owned()), &mut streams, &mut context);
         let text = |bytes: Vec<u8>| String::from_utf8(bytes).expect("utf-8");
         Ran { code, out: text(streams.out), err: text(streams.err), editor, prompt, screen }

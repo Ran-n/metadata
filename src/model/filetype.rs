@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 23:43:15.440594
-+ Revised: 	2026/11/29 14:30:02.096834
++ Revised: 	2026/11/29 20:09:37.992705
 */
 
 //! Which header style each file extension gets, the shebang a script without one receives, and the first line a
@@ -112,7 +112,7 @@ pub static KNOWN: [FileType; 23] = [
     plain(&["jl"], block("#=", "=#")),
     plain(&["nim"], block("#[", "]#")),
     plain(&["lisp", "scm", "rkt"], block("#|", "|#")),
-    plain(&["ini", "asm", "clj", "cljs", "cljc", "edn", "el"], lines(";")),
+    plain(&["ini", "iss", "asm", "clj", "cljs", "cljc", "edn", "el"], lines(";")),
     plain(&["tex", "sty", "erl", "hrl"], lines("%")),
     // `::` lines aren't echoed, unlike `REM`, while echo is still on.
     led(&["bat", "cmd"], lines("::"), "@echo off"),

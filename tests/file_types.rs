@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 02:51:34.533139
-+ Revised: 	2026/11/29 14:30:02.251362
++ Revised: 	2026/11/29 20:09:50.079883
 */
 
 //! The file types beyond metadatos's: each comment style, the first lines that stay on top, markup separators
@@ -50,7 +50,7 @@ fn a_language_with_block_comments_gets_one_block() {
 
 #[test]
 fn a_language_with_only_line_comments_gets_a_block_of_them() {
-    for (extension, open) in [("ini", ";"), ("tex", "%"), ("bat", "::"), ("vim", "\""), ("vb", "'"), ("yaml", "#")] {
+    for (extension, open) in [("ini", ";"), ("iss", ";"), ("tex", "%"), ("bat", "::"), ("vim", "\""), ("vb", "'"), ("yaml", "#")] {
         let out = create(extension, "body\n");
         assert!(out.starts_with(&format!("{open} ---")), "{extension}: {out}");
         assert!(out.contains(&format!("\n{open}+ Authors: \t{}\n", FIELDS.author)), "{extension}: {out}");

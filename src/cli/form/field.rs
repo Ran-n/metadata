@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:50:10.888409
-//+ Revised: 	2026/11/29 00:04:34.735250
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:50:10.888409
++ Revised: 	2026/11/29 20:09:37.061077
+*/
 
 //! The rows of the settings screen: one per setting, the author split into its name and e-mail, with each row's
 //! label, help line and how its value reads.
@@ -19,11 +19,25 @@ pub enum Field {
     Email,
     RepoGitIdentity,
     ConfigEditor,
+    CheckAutomatically,
+    SkippedVersion,
+    /// Where this copy stands; Enter checks now.
+    Updates,
 }
 
 impl Field {
-    /// The rows, top to bottom.
-    pub const ALL: [Self; 4] = [Self::Name, Self::Email, Self::RepoGitIdentity, Self::ConfigEditor];
+    /// The rows, top to bottom, on a release build.
+    pub const ALL: [Self; 7] = [
+        Self::Name,
+        Self::Email,
+        Self::RepoGitIdentity,
+        Self::ConfigEditor,
+        Self::CheckAutomatically,
+        Self::SkippedVersion,
+        Self::Updates,
+    ];
+    /// The rows of a build from source, which has no update controls.
+    pub const WITHOUT_UPDATES: [Self; 4] = [Self::Name, Self::Email, Self::RepoGitIdentity, Self::ConfigEditor];
 
     /// The row's name: the setting's key in the settings file, or the part of `author` it holds.
     pub fn label(self) -> &'static str {
@@ -32,6 +46,9 @@ impl Field {
             Self::Email => "author email",
             Self::RepoGitIdentity => "repo_git_identity",
             Self::ConfigEditor => "config_editor",
+            Self::CheckAutomatically => "check_automatically",
+            Self::SkippedVersion => "skipped_version",
+            Self::Updates => "updates",
         }
     }
 
@@ -44,6 +61,13 @@ impl Field {
                 "on: a file in a repository whose own .git/config sets user.name gets that author. Enter to switch."
             }
             Self::ConfigEditor => "What metadata --config edit opens: this screen (tui) or your text editor (text).",
+            Self::CheckAutomatically => {
+                "on: run in a terminal, metadata looks for a new release once a day. Enter to switch."
+            }
+            Self::SkippedVersion => {
+                "A release you don't want to hear about until a newer one. Enter to stop skipping it."
+            }
+            Self::Updates => "Enter to look for a new release now; metadata --update installs it.",
         }
     }
 }
@@ -56,6 +80,11 @@ pub(super) fn value(settings: &Settings, field: Field) -> String {
         Field::RepoGitIdentity if settings.repo_git_identity == Switch::On => "on".to_owned(),
         Field::RepoGitIdentity => "off".to_owned(),
         Field::ConfigEditor => settings.config_editor.name().to_owned(),
+        Field::CheckAutomatically if settings.check_automatically == Switch::On => "on".to_owned(),
+        Field::CheckAutomatically => "off".to_owned(),
+        Field::SkippedVersion => settings.skipped_version.clone().unwrap_or_else(|| "none".to_owned()),
+        // the form shows the last check's line instead
+        Field::Updates => String::new(),
     }
 }
 

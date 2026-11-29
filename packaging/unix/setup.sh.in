@@ -1,0 +1,121 @@
+#!/bin/sh
+# metadata @VERSION@ setup for @TARGET@: installs metadata for you alone, without sudo, so its built-in updater can
+# replace it later. The program is the same as the portable download; it is carried at the end of this file.
+#
+#   sh @SETUP_NAME@              install into ~/.local/bin (or $XDG_BIN_HOME) and put that folder on PATH
+#   sh @SETUP_NAME@ --uninstall  remove it again; your settings stay
+#   sh @SETUP_NAME@ --help
+#
+# METADATA_INSTALL_DIR=<folder> installs somewhere else. Nothing outside that folder, ~/.profile (and ~/.zprofile
+# on macOS) and ~/.local/share/metadata is touched.
+set -eu
+
+APP=metadata
+VERSION=@VERSION@
+TARGET=@TARGET@
+MARK='# metadata installer: its folder on PATH'
+
+say() { printf '%s\n' "$*"; }
+fail() { printf 'metadata setup: %s\n' "$*" >&2; exit 1; }
+
+bin_dir=${METADATA_INSTALL_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}
+data_dir=${XDG_DATA_HOME:-$HOME/.local/share}/$APP
+manifest=$data_dir/installed
+
+profiles() {
+    printf '%s\n' "$HOME/.profile"
+    if [ "$(uname -s)" = Darwin ]; then printf '%s\n' "$HOME/.zprofile"; fi
+}
+
+check_system() {
+    case "$(uname -s)-$(uname -m)" in
+        Linux-x86_64 | Linux-amd64) system=linux-x86_64 ;;
+        Linux-aarch64 | Linux-arm64) system=linux-aarch64 ;;
+        Darwin-x86_64) system=macos-x86_64 ;;
+        Darwin-arm64 | Darwin-aarch64) system=macos-aarch64 ;;
+        *) system="$(uname -s)-$(uname -m)" ;;
+    esac
+    [ "$system" = "$TARGET" ] || fail "this setup is for $TARGET, but this system is $system: download the $system one"
+}
+
+# The line number where the program starts, just after the marker line.
+payload_line() {
+    awk '/^__METADATA_PROGRAM_BELOW__$/ { print NR + 1; exit }' "$0"
+}
+
+on_path() {
+    case ":$PATH:" in *":$1:"*) return 0 ;; *) return 1 ;; esac
+}
+
+add_to_path() {
+    for profile in $(profiles); do
+        if [ -f "$profile" ] && grep -qF "$MARK" "$profile"; then continue; fi
+        printf '\n%s\nexport PATH="%s:$PATH"\n' "$MARK" "$bin_dir" >>"$profile"
+        say "added $bin_dir to PATH in $profile (open a new terminal to use it)"
+        printf '%s\n' "$profile" >>"$manifest.profiles"
+    done
+}
+
+# Removes the two lines add_to_path wrote, and the blank line before them.
+remove_from_path() {
+    [ -f "$manifest.profiles" ] || return 0
+    while IFS= read -r profile; do
+        [ -f "$profile" ] || continue
+        awk -v mark="$MARK" '
+            { line[NR] = $0 }
+            END {
+                for (i = 1; i <= NR; i++) {
+                    if (line[i] == mark) { i++; continue }
+                    if (line[i] == "" && line[i + 1] == mark) continue
+                    print line[i]
+                }
+            }
+        ' "$profile" >"$profile.metadata-$$"
+        mv "$profile.metadata-$$" "$profile"
+        say "took $bin_dir off PATH in $profile"
+    done <"$manifest.profiles"
+    rm -f "$manifest.profiles"
+}
+
+install() {
+    check_system
+    line=$(payload_line)
+    [ -n "$line" ] || fail "this file is damaged: the program isn't in it"
+    mkdir -p "$bin_dir" "$data_dir"
+    new="$bin_dir/.$APP.new-$$"
+    trap 'rm -f "$new"' EXIT
+    tail -n "+$line" "$0" >"$new"
+    chmod 755 "$new"
+    answer=$("$new" --version) || fail "the program in this file doesn't run here"
+    [ "$answer" = "$APP $VERSION" ] || fail "the program in this file says \"$answer\", not \"$APP $VERSION\""
+    mv -f "$new" "$bin_dir/$APP"
+    trap - EXIT
+    printf 'bin=%s\n' "$bin_dir/$APP" >"$manifest"
+    say "installed $APP $VERSION as $bin_dir/$APP"
+    if ! on_path "$bin_dir"; then add_to_path; fi
+    say "run \"$APP --config edit\" to set the author new headers name; \"sh $0 --uninstall\" removes it"
+}
+
+uninstall() {
+    [ -f "$manifest" ] || fail "metadata isn't installed by this setup for this user (no $manifest)"
+    program=$(sed -n 's/^bin=//p' "$manifest")
+    [ -n "$program" ] || fail "$manifest names no program"
+    rm -f "$program"
+    # what the updater leaves beside the program while it replaces it
+    for leftover in "$(dirname "$program")/.$APP.old-"* "$(dirname "$program")/.$APP.new-"*; do
+        if [ -e "$leftover" ]; then rm -f "$leftover"; fi
+    done
+    remove_from_path
+    rm -f "$manifest"
+    if [ -d "$data_dir" ] && [ -z "$(ls -A "$data_dir")" ]; then rmdir "$data_dir"; fi
+    say "removed $program; your settings are where they were"
+}
+
+case "${1:-}" in
+    "") install ;;
+    --uninstall) uninstall ;;
+    -h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) fail "unknown option $1: run with --help" ;;
+esac
+exit 0
+__METADATA_PROGRAM_BELOW__

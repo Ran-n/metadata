@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:23:10.606589
-//+ Revised: 	2026/11/28 21:50:11.352187
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:23:10.606589
++ Revised: 	2026/11/29 20:09:34.348304
+*/
 
 //! The settings file as a whole: `--config` shows every setting and where it lives; `--config edit` opens them on the
 //! settings screen (`screen`) or in the user's text editor (`text`).
@@ -48,13 +48,15 @@ pub(super) fn summary(var: Var<'_>, path: &Path, text: Option<&str>) -> Result<V
         None => format!("{}  (not created yet)", path.display()),
     }];
     let author = settings.author.as_deref().unwrap_or("not set: the first -c asks for it");
-    lines.push(format!("  author             {author}"));
+    lines.push(format!("  author               {author}"));
     if let Some(overriding) = author::given(var(AUTHOR_VARIABLE).as_deref()) {
-        lines.push(format!("                     ({AUTHOR_VARIABLE} overrides it with {overriding})"));
+        lines.push(format!("                       ({AUTHOR_VARIABLE} overrides it with {overriding})"));
     }
-    let identity = if settings.repo_git_identity == Switch::On { "true" } else { "false" };
-    lines.push(format!("  repo_git_identity  {identity}"));
-    lines.push(format!("  config_editor      {}", settings.config_editor.name()));
+    let on = |switch| if switch == Switch::On { "true" } else { "false" };
+    lines.push(format!("  repo_git_identity    {}", on(settings.repo_git_identity)));
+    lines.push(format!("  config_editor        {}", settings.config_editor.name()));
+    lines.push(format!("  check_automatically  {}", on(settings.check_automatically)));
+    lines.push(format!("  skipped_version      {}", settings.skipped_version.as_deref().unwrap_or("none")));
     lines.extend(config::ignored(text.unwrap_or_default()).iter().map(|ignored| format!("  {ignored}")));
     Ok(lines)
 }

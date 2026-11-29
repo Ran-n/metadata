@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/26 06:02:28.770037 )
-[//]: # (+ Revised: 	2026/11/29 16:05:59.374036 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 06:02:28.770037
++ Revised: 	2026/11/29 20:14:05.828834
+-->
 
 Thank you for your interest in contributing.
 
@@ -57,6 +57,11 @@ Open an issue that describes the problem, your proposed solution, and the altern
 4. Update the changelog when preparing the commit, then commit using the style below.
 5. Open a pull request against `main`.
 6. Describe why the change is needed and how you verified it.
+
+Run the tests with `cargo test --all-targets` (`-- --include-ignored` adds the real-terminal tests). Line coverage must
+stay at or above 98%: `cargo llvm-cov --all-targets --fail-under-lines 98`. Raise that number as coverage grows,
+never lower it. The library is built twice for coverage (once for its own unit tests, once for the other tests), so a
+closure only one of the two runs counts as a missed line.
 
 Keep each pull request focused on one concern.
 Do not include credentials, private configuration, or unrelated generated files.

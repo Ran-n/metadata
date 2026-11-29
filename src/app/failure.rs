@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:50:11.019884
-//+ Revised: 	2026/11/29 02:51:34.860700
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:50:11.019884
++ Revised: 	2026/11/29 20:09:34.165843
+*/
 
 //! Why a command failed, as the message the user reads after `error:`.
 
@@ -11,6 +11,7 @@ use std::io;
 use std::path::PathBuf;
 
 use super::AUTHOR_VARIABLE;
+use super::update::UpdateError;
 use crate::model::config::BadLine;
 
 /// Why a command failed.
@@ -40,6 +41,8 @@ pub(super) enum Failure {
     ChangedMeanwhile(PathBuf),
     /// The settings were handled, but the copy that was edited couldn't be removed.
     Cleanup(PathBuf, io::Error),
+    /// Checking for or installing an update failed.
+    Update(UpdateError),
 }
 
 impl fmt::Display for Failure {
@@ -82,6 +85,7 @@ impl fmt::Display for Failure {
                 path.display()
             ),
             Self::Cleanup(draft, error) => write!(f, "cannot remove {}: {error}", draft.display()),
+            Self::Update(error) => write!(f, "{error}"),
         }
     }
 }

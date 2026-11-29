@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 18:50:40.986679
-//+ Revised: 	2026/11/28 21:23:10.844784
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 18:50:40.986679
++ Revised: 	2026/11/29 20:09:34.263502
+*/
 
 //! The author of new headers: found for `-c` (asked for on first use), set by `--set-author` and
 //! `--repo-git-identity`, shown by `--author`. The whole settings file is shown and edited in `file`.
@@ -62,6 +62,23 @@ pub(super) fn set_repo_git_identity(context: &Context<'_>, switch: Switch) -> Re
         "the saved author, whatever the repository's git identity"
     };
     Ok(Outcome::Shown(vec![format!("new headers will name {what}  (saved in {})", path.display())]))
+}
+
+/// Every setting, read from the settings file (the defaults when there is none yet).
+pub(super) fn read_parsed(context: &Context<'_>) -> Result<config::Settings, Failure> {
+    let path = settings_path(context.var)?;
+    let text = read_settings(&path)?.unwrap_or_default();
+    config::parse(&text).map_err(|bad| Failure::BadSettings(path, bad))
+}
+
+/// The version the user chose to skip.
+pub(super) fn skipped_version(context: &Context<'_>) -> Result<Option<String>, Failure> {
+    read_parsed(context).map(|settings| settings.skipped_version)
+}
+
+/// Saves `version` as the skipped one and returns the settings file's path.
+pub(super) fn set_skipped_version(context: &Context<'_>, version: &str) -> Result<PathBuf, Failure> {
+    save(context.var, |text| config::with_skipped_version(text, Some(version)))
 }
 
 /// The first-run question; a blank answer or none (no terminal) leaves the author unset.

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:23:10.656303
-//+ Revised: 	2026/11/28 21:50:11.431920
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:23:10.656303
++ Revised: 	2026/11/29 20:09:48.745406
+*/
 
 //! `--config edit` with a real editor run through the shell, and the command line `--config` accepts.
 
@@ -33,7 +33,7 @@ fn a_real_editor_gets_the_path_even_with_a_space_in_it() {
         .args(["--config", "edit", "text"])
         .assert()
         .success()
-        .stdout(contains("author             Vera"));
+        .stdout(contains("author               Vera"));
     let saved = fs::read_to_string(dir.path().join("my settings").join("config.toml")).expect("saved");
     assert!(saved.trim_end().ends_with("author = \"Vera\""), "{saved}");
     metadata(&dir, "").arg("--config").assert().success().stdout(contains("Vera").and(contains("not created").not()));

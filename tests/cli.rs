@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 08:21:17.156810
-//+ Revised: 	2026/11/29 16:05:59.150092
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 08:21:17.156810
++ Revised: 	2026/11/29 20:09:48.063736
+*/
 
 //! Runs the real `metadata` binary on real files in a temporary folder, as a user would.
 
@@ -217,4 +217,21 @@ fn regression_a_bash_script_still_runs_after_create() {
     std::io::Write::write_all(&mut bash.stdin.take().expect("stdin is piped"), &script).expect("bash reads the script");
     let output = bash.wait_with_output().expect("bash finishes");
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "ok", "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn about_names_the_build_author_company_license_and_links() {
+    let out = metadata().arg("--about").assert().success().stderr("").get_output().stdout.clone();
+    let out = String::from_utf8(out).expect("text");
+    assert!(out.starts_with(&format!("metadata {}: ", env!("CARGO_PKG_VERSION"))), "{out}");
+    for expected in [
+        "Build      built from source\n",
+        "Author     Ran# <ran.hash@proton.me>\n",
+        "Publisher  Made by Breren, https://breren.com\n",
+        "License    PayBack License (PBL) v2.0: ",
+        "docs/third-party-licenses.md\n",
+        "Releases   https://github.com/Ran-n/metadata/releases\n",
+    ] {
+        assert!(out.contains(expected), "{expected:?} in {out}");
+    }
 }

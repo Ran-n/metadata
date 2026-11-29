@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:50:11.083275
-//+ Revised: 	2026/11/28 21:50:11.083275
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:50:11.083275
++ Revised: 	2026/11/29 20:09:37.725833
+*/
 
 //! The TOML subset the settings file is written in: one `key = value` per line, basic strings with `\"` and `\\`
 //! escapes, and `#` comments.
@@ -17,6 +17,12 @@ pub(super) fn with_line(text: &str, key: &str, value: &str) -> String {
         None => lines.push(line),
     }
     lines.iter().map(|line| format!("{line}\n")).collect()
+}
+
+/// `text` without its first `key = …` line; unchanged when there is none.
+pub(super) fn without_line(text: &str, key: &str) -> String {
+    let Some((index, _)) = key_line(text, key) else { return text.to_owned() };
+    text.lines().enumerate().filter(|(at, _)| *at != index).map(|(_, line)| format!("{line}\n")).collect()
 }
 
 /// The index of the first `key = …` line and what follows its `=`.

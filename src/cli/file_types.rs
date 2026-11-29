@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/29 02:51:34.502511
-//+ Revised: 	2026/11/29 14:05:29.181784
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/29 02:51:34.502511
++ Revised: 	2026/11/29 20:09:36.852698
+*/
 
 //! The help's list of file types: one line per way of writing a header, with the extensions that use it, wrapped to
 //! fit the terminal.
@@ -67,4 +67,15 @@ fn wrapped(marker: &str, words: &[String]) -> String {
     }
     out.push('\n');
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_comment_with_a_closer_shows_both() {
+        assert_eq!(marker(Style::Lines(Lines { open: "/*", close: " */" })), "/* */");
+        assert_eq!(marker(Style::Lines(Lines { open: "#", close: "" })), "#");
+    }
 }

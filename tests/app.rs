@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/26 23:43:15.691111
-//+ Revised: 	2026/11/28 21:50:11.379975
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/26 23:43:15.691111
++ Revised: 	2026/11/29 20:09:47.643395
+*/
 
 //! `app::run` in-process, with a scripted prompt and environment: the first-run question for the author, and
 //! streams that refuse to be written to.
@@ -13,7 +13,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use metadata::app::{Context, Editor, Prompt, Streams, run};
+use metadata::app::{AutomaticCheck, Context, Editor, Program, Prompt, Replaced, Streams, run};
 use metadata::cli::form::Form;
 use metadata::cli::tui::{Save, SettingsScreen};
 use tempfile::TempDir;
@@ -67,6 +67,15 @@ impl Editor for NoEditor {
 /// A settings screen these tests never open.
 struct NoScreen;
 
+/// A program no test here replaces.
+struct NoProgram;
+
+impl Program for NoProgram {
+    fn replace_with(&mut self, _: &Path, _: &str) -> Result<Replaced, (PathBuf, io::Error)> {
+        Err((PathBuf::from("none"), io::Error::other("no program is replaced in these tests")))
+    }
+}
+
 impl SettingsScreen for NoScreen {
     fn edit(&mut self, _: Form, _: Save<'_>) -> io::Result<()> {
         unreachable!("no test here opens the settings screen")
@@ -97,7 +106,14 @@ impl Place {
     fn run(&self, args: &[&str], prompt: &mut Scripted) -> (ExitCode, String) {
         let settings = self.settings();
         let var = move |key: &str| (key == "METADATA_CONFIG").then(|| settings.display().to_string());
-        let mut context = Context { var: &var, prompt, editor: &mut NoEditor, screen: &mut NoScreen };
+        let mut context = Context {
+            var: &var,
+            prompt,
+            editor: &mut NoEditor,
+            screen: &mut NoScreen,
+            program: &mut NoProgram,
+            automatic_check: AutomaticCheck::Off,
+        };
         let mut streams = Streams { out: Vec::new(), err: Vec::new() };
         let code = run(args.iter().map(|arg| (*arg).to_owned()), &mut streams, &mut context);
         (code, String::from_utf8(streams.err).expect("utf-8"))
@@ -175,7 +191,14 @@ fn view_modify_and_delete_never_ask() {
 fn help_on_a_closed_stdout_fails() {
     let var = |_: &str| None;
     let mut prompt = Scripted::new(Ok(None));
-    let mut context = Context { var: &var, prompt: &mut prompt, editor: &mut NoEditor, screen: &mut NoScreen };
+    let mut context = Context {
+        var: &var,
+        prompt: &mut prompt,
+        editor: &mut NoEditor,
+        screen: &mut NoScreen,
+        program: &mut NoProgram,
+        automatic_check: AutomaticCheck::Off,
+    };
     let mut streams = Streams { out: Closed, err: Vec::new() };
     assert_eq!(run(["-h".to_owned()], &mut streams, &mut context), ExitCode::FAILURE);
 }
@@ -184,7 +207,14 @@ fn help_on_a_closed_stdout_fails() {
 fn help_on_an_open_stdout_succeeds_and_writes_nothing_to_stderr() {
     let var = |_: &str| None;
     let mut prompt = Scripted::new(Ok(None));
-    let mut context = Context { var: &var, prompt: &mut prompt, editor: &mut NoEditor, screen: &mut NoScreen };
+    let mut context = Context {
+        var: &var,
+        prompt: &mut prompt,
+        editor: &mut NoEditor,
+        screen: &mut NoScreen,
+        program: &mut NoProgram,
+        automatic_check: AutomaticCheck::Off,
+    };
     let mut streams = Streams { out: Vec::new(), err: Vec::new() };
     assert_eq!(run(Vec::<String>::new(), &mut streams, &mut context), ExitCode::SUCCESS);
     assert!(String::from_utf8(streams.out).expect("utf-8").starts_with("Usage:"));

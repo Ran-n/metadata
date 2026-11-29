@@ -1,12 +1,12 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 08:21:17.288884
-+ Revised: 	2026/11/29 16:06:32.282923
++ Revised: 	2026/11/29 20:09:32.931643
 -->
 
 # Design decisions
 
-[README](../README.md) · **Design decisions**
+[README](../README.md) · **Design decisions** · [Releases](releases.md) · [Third-party licenses](third-party-licenses.md)
 
 ## 1. One crate, layers as modules
 
@@ -22,6 +22,13 @@ src/
 │   ├── context.rs     what a command may use: environment, prompt, text editor, settings screen
 │   ├── failure.rs     every error and its message
 │   ├── settings.rs    the author of new headers: found, asked for, set, shown
+│   ├── update.rs      the updater (section 12)
+│   ├── update/
+│   │   ├── check.rs       which build this is, the forges, the check, when checks last happened
+│   │   ├── download.rs    the verified download
+│   │   ├── command.rs     --update, --update check, --update skip
+│   │   ├── notice.rs      the daily check alongside another command
+│   │   └── messages.rs    status lines and update errors
 │   └── settings/
 │       ├── file.rs        --config, and which editor --config edit opens
 │       └── file/
@@ -30,6 +37,7 @@ src/
 ├── cli.rs         flags, their meaning and the help text
 ├── cli/
 │   ├── file_types.rs  the help's list of file types, grouped by comment style
+│   ├── about.rs       the About section's lines
 │   ├── form.rs        the settings screen's state and what each key does (no terminal)
 │   ├── form/
 │   │   ├── field.rs       the rows: label, help line, value
@@ -49,14 +57,34 @@ src/
 │   ├── config.rs      the settings keys: read, rewrite, the template
 │   ├── config/
 │   │   ├── ignored.rs     lines that set nothing
-│   │   └── syntax.rs      the TOML subset
-│   └── gitconfig.rs   a repository's [user] from its .git/config text
-├── platform.rs    environment variables, the settings file's place, the local time
-└── platform/
-    ├── files.rs       reading, atomic replace, new files
-    ├── git.rs         finding a file's repository and its config files
-    ├── editor.rs      running the user's text editor
-    └── terminal.rs    asking a question in the terminal
+│   │   ├── syntax.rs      the TOML subset
+│   │   └── updates.rs     check_automatically and skipped_version
+│   ├── gitconfig.rs   a repository's [user] from its .git/config text
+│   ├── update.rs      the updater's rules, and the test overrides a debug build reads
+│   └── update/
+│       ├── target.rs      the release targets and file names
+│       ├── release.rs     GitHub's and GitLab's release answers
+│       ├── check.rs       the decision: available, up to date, no build, skipped, failed
+│       ├── schedule.rs    when the daily check is due
+│       ├── signature.rs   the release keys and their forms
+│       └── signature/
+│           ├── minisign.rs    signature files: write, read, accept, check
+│           └── hashes.rs      BLAKE3 and BLAKE2b-512 in one pass; the .b3 line
+├── platform.rs    environment variables, the settings and cache folders, the clock
+├── platform/
+│   ├── files.rs       reading, atomic replace, new files
+│   ├── git.rs         finding a file's repository and its config files
+│   ├── editor.rs      running the user's text editor
+│   ├── terminal.rs    asking a question in the terminal
+│   ├── http.rs        the one HTTP client: HTTPS only, short error reasons
+│   ├── install.rs     swapping the program, leftover downloads
+│   ├── install_record.rs  the Windows installed-apps entry's version after an update
+│   └── secret.rs      random keys, a key typed without being shown
+├── tools.rs       programs beside metadata
+├── tools/
+│   └── sign.rs        metadata-sign
+└── bin/
+    └── metadata-sign.rs   hands its arguments to tools::sign
 tests/
 ├── cli.rs, golden.rs (+ golden/)    the real binary; -c output pinned byte for byte, metadatos' files read
 ├── comment_header.rs, docstring_header.rs, text.rs, properties.rs, authors_list.rs    the header rules
@@ -67,8 +95,19 @@ tests/
 ├── form.rs, tui.rs, config_screen.rs      the settings screen: state, drawing, saving
 ├── real_terminal.rs   the binary in a real pseudo-terminal: the screen and the first-run question
 ├── replace.rs, terminal.rs                atomic writes; the question's input and output
+├── update.rs (+ support/release_server.rs, support/update_run.rs)    the updater against a fixture release server
+├── self_update.rs     a copy of the real binary replaces itself
+├── sign_tool.rs       metadata-sign, checked with an independent minisign verifier too
+├── forge_answers.rs (+ golden/*-release.json)    the parsers on real forge answers; the offer rule as a property
+├── packaging.rs       the setups and the release workflow match the code's targets and application id
+├── third_party_licenses.rs    docs/third-party-licenses.md matches Cargo.lock
+├── update_platform.rs the HTTP client's limits, the swap, download files, the cache folder
 ├── support/           helpers shared by several test files
 └── layers.rs          checks which layer uses which
+packaging/
+├── windows/         Inno Setup script, build-installer.ps1, test-installer.ps1
+└── unix/            setup.sh.in (the Linux and macOS setup), build-installer.sh, test-installer.sh
+.github/workflows/release.yml    the tag-driven release (section 13)
 ```
 
 A layer that grows past one file becomes a folder beside its file (`model.rs` + `model/header.rs`), never `mod.rs`.
@@ -99,7 +138,9 @@ second binary, a second front end or a published library appears.
 The flags are those of [metadatos](https://github.com/Ran-n/metadatos), not of the 2019 `metadata` script, so existing
 habits and scripts keep working: `-v` view, `-m` update Revised, `-c` create, `-d` delete, and `-h`, `?`, `-?` or
 `--help` for help. In the 2019 script, `-m` only showed the header. `-V` or `--version` prints `metadata X.Y.Z`, the
-line every release answers with.
+line every release answers with. `--about` prints the About section (also shown at the bottom of the settings
+screen): the build, author, Breren as publisher, the license, the third-party license list and the project's links,
+all from `Cargo.toml` so they can't drift (`cli/about.rs`).
 
 ## 3. Exit codes and messages
 
@@ -311,3 +352,99 @@ optional first line to keep on top. `-v`, `-m` and `-d` work the same on every s
   the `#` fallback did before. `.jsonc` and `.json5` allow comments and get `//`.
 - **Ambiguous extensions are left out:** `.m` (Objective-C or MATLAB) and `.cls` (TeX or Visual Basic) keep the
   `#` fallback rather than a guess.
+
+## 12. An updater inside the program, with signed releases
+
+**Context.** Every program the author ships updates itself the same way: it asks GitHub and GitLab for the latest
+release, proves a download genuine before installing it, and puts it in place of the running program. That
+behaviour is one specification shared by all of them, written for desktop apps; this section says how a command-line
+tool follows it, and where it differs.
+
+**Decision.**
+
+- **Release builds only.** The release workflow compiles the target in (`METADATA_RELEASE_TARGET=<os>-<arch>`); any
+  other build is a build from source, which never checks or replaces itself and says to `git pull` and rebuild.
+- **The check** asks both forges at the same time, on their own threads, within 30 seconds; the newest version either
+  reports counts, a tie keeps GitHub's files, and one forge failing is ignored while the other answers. A pre-release
+  is offered only to a pre-release. Requests send only the address, `Accept` and `User-Agent: metadata/<version>`.
+- **The proof.** Each release file has a `.b3` (one `b3sum` line) and a `.minisig` in minisign's format (prehashed
+  mode only), so anyone can check a download with `minisign -Vm`. Its trusted comment is the release statement,
+  `metadata-release-v2 version:<v> file:<name> blake3:<hash>`: signing the version and file name too means a genuine
+  older build, or another system's, can't be passed off as the one offered. The statement's signature is checked
+  before one byte of the program is requested; the file's own signature and the BLAKE3 hash once it has arrived.
+  Two public keys are built in (`model/update/signature.rs`); a signature by either is accepted.
+- **The download** streams into `<cache>/updates/metadata-update-*` in 64 KiB pieces, hashing as it goes, within
+  200 MiB, 60 seconds without data and 30 minutes in all; anything that fails deletes the file. The new program is
+  copied whole beside the old one before anything moves, then swapped in; a failed swap puts the old one back. On
+  Windows the old copy is deleted when the program exits (`self_replace::self_delete_at`, used for nothing else).
+- **`metadata-sign`** (`src/bin/metadata-sign.rs`, `src/tools/sign.rs`) makes the key pair, signs release files of
+  the checkout's version, checks them and prints the built-in keys and the asset names. Secret keys are one line of
+  hex, read from a file or piped in, never printed.
+
+**How a command-line tool differs from the desktop specification.**
+
+- **No banner, no Settings window.** `metadata --update` asks `[y/N]` and installs (`--yes` doesn't ask);
+  `--update check` reports; `--update skip` stops the notice for the release on offer. The settings screen
+  (section 10) has the three update rows: `check_automatically`, `skipped_version` (Enter stops skipping) and
+  `updates`, where Enter checks now. A build from source shows none of them.
+- **The daily check runs alongside a command, in a terminal only.** It starts when someone is at the terminal (never
+  in a hook, a pipe or a script, where an extra line or a delay would get in the way), when it is due (24 hours after
+  a successful check, 1 hour after a failed one), and waits at most 2 seconds after the command is done. A new
+  release gets one line on stderr. There is no 60-second delay after start: a command lasts milliseconds.
+- **Nothing to restart.** The next run is the new version.
+- **The last check's time is kept in the cache folder** (`last-update-check`), not in the settings file, so a check
+  running beside the settings screen never makes the screen's save see a file changed meanwhile.
+- **Ctrl+C during a download** ends the program at once instead of cancelling and waiting; the unfinished file is
+  deleted by the next `--update` once it is over 40 minutes old.
+- **No installed-app record to update:** metadata has no installer yet, so a copy is always portable.
+- **No logging framework:** a command-line tool's errors and notes go to stderr as sentences, and nothing else is
+  written, so hooks and scripts stay quiet.
+
+**Comparison.** Most command-line tools leave updating to a package manager, or ship a self-update command that
+trusts HTTPS alone (`rustup self update`, `gh` extensions). Signing a statement that names the version and the file,
+and checking it before the download, goes further: a forge or a mirror that serves the wrong file is refused even
+over HTTPS. minisign's format was chosen over a format of our own so a download can be checked by hand with a common
+tool.
+
+**Consequences.** A release must carry the program, its `.b3` and its `.minisig` for each system, or that system is
+told "no build for this system yet"; an unsigned release is never offered. Losing both keys would mean a manual
+download for everyone, so the signing key is kept encrypted and the backup apart from it (`docs/releases.md`).
+Known limits: no operating-system code signing, so the first download is covered by `minisign` by hand only; no
+rollback; a forge reporting a fake higher version wins the comparison, and its download then fails the signature
+check with an error instead of falling back to the other forge.
+## 13. A setup and a portable program for every system, built by a release workflow
+
+**Context.** Every program the author ships has, for each system it supports, a portable file and a setup, built on
+a tag by CI and signed afterwards on the maintainer's machine. metadata is a command-line tool, so some of what a
+desktop setup does needs a meaning here.
+
+**Decision.** Six targets (Windows, Linux and macOS, each on x86-64 and ARM64), each with
+`metadata-<v>-<target>-portable[.exe]` and `metadata-<v>-<target>-setup.exe|.sh`, named by `model/update/target.rs`
+alone (`metadata-sign asset-name <target> [setup]` hands the names to the scripts). Both setups install the very
+program the portable file is, per user and without elevation, into a folder the user owns, so the updater replaces an
+installed copy exactly as it replaces a portable one, by downloading the portable file.
+
+- **Windows:** Inno Setup 6. A command-line tool is used from a terminal, so the setup puts its folder on the user's
+  `PATH`; the Start menu entry (and the optional desktop one) opens the settings screen, the one part of metadata that
+  is a screen. The installed apps list names it `metadata`, by Breren; a fixed application id makes a newer setup
+  upgrade in place. An in-app update corrects that list's version right after replacing the program
+  (`platform/install_record.rs`), rather than at the next start as a desktop app does: a command-line tool runs in hooks
+  many times a minute, and the replacement is the one moment the version changes.
+- **Linux and macOS:** a `sh` script with the program after its last line, installing to `~/.local/bin` (the XDG
+  folder for a user's programs) and adding it to `PATH` in `~/.profile` (and `~/.zprofile` on macOS) only when missing.
+  A `.deb`, `.rpm` or `.pkg` installs as root into system folders, where the updater couldn't replace the program, and
+  each covers one family of systems; one script covers them all. It keeps a small manifest in
+  `~/.local/share/metadata` so `--uninstall` removes exactly what it added.
+- **The release workflow** (`.github/workflows/release.yml`) runs on the tag: tag against `Cargo.toml` and
+  `CHANGELOG.md`, the tests on Linux, Windows and macOS, then one runner per target builds the program, checks it
+  answers `--version` with the release's version, builds and tests the setup, writes and checks the `.b3` files and
+  attests each file, and a last job, the only one that may write, publishes a draft with all 24 files. The signing key
+  stays off CI; the `.minisig` files are added from the maintainer's machine before the draft is published
+  (`docs/releases.md`).
+
+**Consequences.** Each setup has a test script that installs into a scratch folder, checks every piece, reinstalls,
+uninstalls and fails on anything left behind; CI runs it before uploading. The Windows test uses the real Start menu,
+desktop, `PATH` and installed apps list, so it refuses to run while metadata is installed for the user; the Unix test
+uses a scratch home. Known limits: no operating-system code signing, so Windows SmartScreen and macOS Gatekeeper warn
+about a downloaded setup (a `sh` script run with `sh` isn't quarantined); the installed apps entry has the default
+program icon, as metadata has no icon of its own.

@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 21:50:11.188842
-//+ Revised: 	2026/11/29 00:04:34.851359
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 21:50:11.188842
++ Revised: 	2026/11/29 20:09:51.939294
+*/
 
 //! The binary in a real pseudo-terminal (ConPTY on Windows), started as a user would start it and driven by real key
 //! presses: the settings screen, and the question for the author on the first `-c`.
@@ -26,11 +26,16 @@ const BETWEEN_KEYS: Duration = Duration::from_millis(300);
 /// Runs `metadata <args>` in a pseudo-terminal with its settings at `settings`, types `keys` one by one, and returns
 /// the exit code and everything it drew.
 fn run_in_terminal(args: &[&str], settings: &Path, keys: &[&str]) -> (u32, String) {
-    let pty = native_pty_system().openpty(PtySize { rows: 24, cols: 100, ..PtySize::default() }).expect("a pty");
     let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_metadata"));
     command.args(args);
     command.env("METADATA_CONFIG", settings);
     command.env_remove("METADATA_AUTHOR");
+    run_command(command, keys)
+}
+
+/// Runs `command` in a pseudo-terminal, types `keys` one by one, and returns the exit code and everything it drew.
+fn run_command(command: CommandBuilder, keys: &[&str]) -> (u32, String) {
+    let pty = native_pty_system().openpty(PtySize { rows: 24, cols: 100, ..PtySize::default() }).expect("a pty");
     let mut child = pty.slave.spawn_command(command).expect("metadata starts");
     drop(pty.slave);
     let output = drain(pty.master.try_clone_reader().expect("a reader"));
@@ -114,4 +119,26 @@ fn the_first_create_asks_for_the_author_in_the_terminal() -> io::Result<()> {
     assert!(fs::read_to_string(&file)?.contains("#+ Authors: \tAlba <a@example.com>\n"));
     assert_eq!(fs::read_to_string(settings_in(&dir))?.lines().last(), Some("author = \"Alba <a@example.com>\""));
     Ok(())
+}
+
+#[test]
+fn a_secret_key_typed_at_the_prompt_is_not_shown_and_is_used() {
+    let secret = "0d".repeat(32);
+    let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_metadata-sign"));
+    command.args(["public", "-"]);
+    let (code, drawn) = run_command(command, &["x", "\u{7f}", &secret, "\r"]);
+    assert_eq!(code, 0, "{drawn}");
+    assert!(drawn.contains("Secret key (not shown): "), "{drawn}");
+    assert!(!drawn.contains(&secret), "the key is never shown");
+    let public = metadata::model::update::signature::public_of(&[0x0d; 32]);
+    assert!(drawn.contains(&metadata::model::update::signature::hex(&public)), "{drawn}");
+}
+
+#[test]
+fn escape_at_the_key_prompt_gives_up() {
+    let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_metadata-sign"));
+    command.args(["public", "-"]);
+    let (code, drawn) = run_command(command, &["ab", "\u{1b}"]);
+    assert_eq!(code, 1, "{drawn}");
+    assert!(drawn.contains("cannot read the key: cancelled"), "{drawn}");
 }

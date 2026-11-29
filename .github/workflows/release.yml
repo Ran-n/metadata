@@ -1,0 +1,201 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/11/29 20:04:27.593779
+#+ Revised: 	2026/11/29 20:09:32.630396
+# ------------------------------------------------------------------------------
+
+# The release: on pushing the tag vX.Y.Z, test on every system, build every target's portable program and setup,
+# checksum and test them, attest where each came from, and publish a draft release with that version's changelog.
+# Signing happens afterwards on the maintainer's machine (docs/releases.md): the signing key never comes here.
+#
+# Run by hand (Actions → Release → Run workflow) it does everything but publish: a trial before tagging.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  B3SUM_VERSION: 1.8.5
+  ZIG_VERSION: 0.16.0
+  CARGO_ZIGBUILD_VERSION: 0.24.1
+
+jobs:
+  verify:
+    name: Tag, version and changelog agree
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: version
+        name: Compare the tag with Cargo.toml and find the changelog section
+        run: |
+          version=$(awk -F'"' '/^\[/ { p = ($0 == "[package]") } p && /^version *=/ { print $2; exit }' Cargo.toml)
+          [ -n "$version" ] || { echo "::error::Cargo.toml has no package version"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME but Cargo.toml says $version"; exit 1; }
+            grep -q "^## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no [$version] section"; exit 1; }
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Tests on ${{ matrix.os }}
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: Format and lint
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo test --locked --all-targets
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: [verify, test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-x86_64, runner: windows-latest, rust: x86_64-pc-windows-msvc }
+          - { target: windows-aarch64, runner: windows-11-arm, rust: aarch64-pc-windows-msvc }
+          - { target: linux-x86_64, runner: ubuntu-latest, rust: x86_64-unknown-linux-musl, zig: true }
+          - { target: linux-aarch64, runner: ubuntu-24.04-arm, rust: aarch64-unknown-linux-musl, zig: true }
+          - { target: macos-x86_64, runner: macos-26-intel, rust: x86_64-apple-darwin }
+          - { target: macos-aarch64, runner: macos-latest, rust: aarch64-apple-darwin }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Rust and the target
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.rust }}
+      - name: zig and cargo-zigbuild, for a static Linux program
+        if: matrix.zig
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install --quiet "ziglang==$ZIG_VERSION" "cargo-zigbuild==$CARGO_ZIGBUILD_VERSION"
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+      - name: Build the release program
+        env:
+          METADATA_RELEASE_TARGET: ${{ matrix.target }}
+        run: |
+          build=build
+          if [ "${{ matrix.zig }}" = true ]; then build=zigbuild; fi
+          cargo $build --release --locked --target ${{ matrix.rust }} --bin metadata
+      - name: Name it, and check it runs
+        run: |
+          cargo build --release --locked --bin metadata-sign
+          name=$(target/release/metadata-sign asset-name ${{ matrix.target }})
+          case "${{ matrix.target }}" in windows-*) built=metadata.exe ;; *) built=metadata ;; esac
+          mkdir -p dist
+          cp "target/${{ matrix.rust }}/release/$built" "dist/$name"
+          chmod 755 "dist/$name"
+          answer=$("dist/$name" --version)
+          [ "$answer" = "metadata $VERSION" ] || { echo "::error::dist/$name --version says $answer"; exit 1; }
+      - name: Inno Setup
+        if: startsWith(matrix.target, 'windows-')
+        shell: pwsh
+        run: |
+          $found = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+            Where-Object { Test-Path $_ }
+          if (-not $found) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { exit 1 } }
+      - name: Build and test the Windows setup
+        if: startsWith(matrix.target, 'windows-')
+        shell: pwsh
+        run: |
+          $setup = ./packaging/windows/build-installer.ps1 -Target ${{ matrix.target }} `
+            -Binary "target/${{ matrix.rust }}/release/metadata.exe"
+          ./packaging/windows/test-installer.ps1 -Installer $setup
+      - name: Build and test the setup
+        if: ${{ !startsWith(matrix.target, 'windows-') }}
+        run: |
+          setup=$(sh packaging/unix/build-installer.sh ${{ matrix.target }})
+          sh packaging/unix/test-installer.sh "$setup"
+      - name: Checksums
+        run: |
+          cargo install --quiet --locked b3sum --version "$B3SUM_VERSION"
+          cd dist
+          for file in *; do b3sum "$file" > "$file.b3"; done
+          b3sum --check *.b3
+          ls -l
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Draft release
+    needs: [verify, build]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Every file is there
+        run: |
+          # 6 targets, each a portable program and a setup, each with its .b3
+          count=$(find dist -type f | wc -l)
+          [ "$count" -eq 24 ] || { echo "::error::expected 24 files, found $count"; ls -l dist; exit 1; }
+      - name: The changelog section is the notes
+        run: |
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || { echo "::error::the CHANGELOG.md section for $VERSION is empty"; exit 1; }
+      - name: Publish the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
+            --title "metadata $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
