@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:17.574911
-+ Revised: 	2026/11/29 20:09:33.062871
++ Revised: 	2026/11/29 20:53:12.463428
 -->
 
 # Releases
@@ -22,7 +22,7 @@ steps get it from `metadata-sign asset-name <target> [setup]` instead of spellin
 | `windows-aarch64` | `windows-11-arm` | `aarch64-pc-windows-msvc` | `metadata-<v>-windows-aarch64-portable.exe` | `metadata-<v>-windows-aarch64-setup.exe` |
 | `linux-x86_64` | `ubuntu-latest` | `x86_64-unknown-linux-musl` (zig, static) | `metadata-<v>-linux-x86_64-portable` | `metadata-<v>-linux-x86_64-setup.sh` |
 | `linux-aarch64` | `ubuntu-24.04-arm` | `aarch64-unknown-linux-musl` (zig, static) | `metadata-<v>-linux-aarch64-portable` | `metadata-<v>-linux-aarch64-setup.sh` |
-| `macos-x86_64` | `macos-26-intel` | `x86_64-apple-darwin` | `metadata-<v>-macos-x86_64-portable` | `metadata-<v>-macos-x86_64-setup.sh` |
+| `macos-x86_64` | `macos-15-intel` | `x86_64-apple-darwin` | `metadata-<v>-macos-x86_64-portable` | `metadata-<v>-macos-x86_64-setup.sh` |
 | `macos-aarch64` | `macos-latest` | `aarch64-apple-darwin` | `metadata-<v>-macos-aarch64-portable` | `metadata-<v>-macos-aarch64-setup.sh` |
 
 Each file gets a `.b3` (one `b3sum` line) and a `.minisig` beside it: 12 files, 36 in a release. The updater

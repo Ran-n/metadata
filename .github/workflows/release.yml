@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/29 20:04:27.593779
-#+ Revised: 	2026/11/29 20:44:53.474889
+#+ Revised: 	2026/11/29 20:53:12.598125
 # ------------------------------------------------------------------------------
 
 # The release: on pushing the tag vX.Y.Z, test on every system, build every target's portable program and setup,
@@ -83,7 +83,7 @@ jobs:
           - { target: windows-aarch64, runner: windows-11-arm, rust: aarch64-pc-windows-msvc }
           - { target: linux-x86_64, runner: ubuntu-latest, rust: x86_64-unknown-linux-musl, zig: true }
           - { target: linux-aarch64, runner: ubuntu-24.04-arm, rust: aarch64-unknown-linux-musl, zig: true }
-          - { target: macos-x86_64, runner: macos-26-intel, rust: x86_64-apple-darwin }
+          - { target: macos-x86_64, runner: macos-15-intel, rust: x86_64-apple-darwin }
           - { target: macos-aarch64, runner: macos-latest, rust: aarch64-apple-darwin }
     runs-on: ${{ matrix.runner }}
     permissions:
