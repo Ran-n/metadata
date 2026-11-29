@@ -1,8 +1,8 @@
-// -----------------------------------------------------------------------------
-//+ Authors: 	Ran# <ran.hash@proton.me>
-//+ Created: 	2026/11/28 18:55:29.492382
-//+ Revised: 	2026/11/28 21:23:10.725997
-// -----------------------------------------------------------------------------
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/28 18:55:29.492382
++ Revised: 	2026/11/29 20:31:51.797992
+*/
 
 //! Reading files, and replacing them all at once.
 //!
@@ -23,11 +23,17 @@ pub fn read(path: &Path) -> io::Result<Vec<u8>> {
     fs::read(path)
 }
 
-/// The file's bytes, or `None` when it doesn't exist.
+/// Whether `error` says there is no such file: Windows reports a file standing where a folder would be as not found,
+/// Unix as not a directory.
+fn absent(error: &io::Error) -> bool {
+    matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory)
+}
+
+/// The file's bytes, or `None` when it doesn't exist (also when a file stands where one of its folders would be).
 pub fn read_if_present(path: &Path) -> io::Result<Option<Vec<u8>>> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) if absent(&error) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -85,7 +91,7 @@ fn permissions_to_keep(path: &Path) -> io::Result<Option<Permissions>> {
             Err(io::Error::new(io::ErrorKind::PermissionDenied, "the file is read-only"))
         }
         Ok(metadata) => Ok(Some(metadata.permissions())),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) if absent(&error) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -124,6 +130,13 @@ mod tests {
 
     fn temp() -> PathBuf {
         PathBuf::from(".a.1.metadata-tmp")
+    }
+
+    #[test]
+    fn a_missing_file_or_a_file_in_a_folders_place_is_absent_and_other_errors_are_not() {
+        assert!(absent(&io::Error::from(io::ErrorKind::NotFound)));
+        assert!(absent(&io::Error::from(io::ErrorKind::NotADirectory)));
+        assert!(!absent(&io::Error::from(io::ErrorKind::PermissionDenied)));
     }
 
     #[test]

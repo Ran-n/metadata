@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 08:21:17.156810
-+ Revised: 	2026/11/29 20:09:48.063736
++ Revised: 	2026/11/29 20:31:51.974970
 */
 
 //! Runs the real `metadata` binary on real files in a temporary folder, as a user would.
@@ -210,10 +210,13 @@ fn regression_a_bash_script_still_runs_after_create() {
     metadata().arg("-c").arg(&path).assert().success();
     let script = fs::read(&path).expect("readable");
     assert!(script.starts_with(b"#!/usr/bin/env bash\n# ---"));
-    let Ok(mut bash) = Process::new("bash").arg("-s").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn() else {
-        eprintln!("skipped the bash run: no bash on PATH");
+    // on Windows, `bash` may be the WSL launcher with no Linux installed, which runs nothing
+    let probe = Process::new("bash").args(["-c", "echo probe"]).output();
+    if !probe.is_ok_and(|probe| String::from_utf8_lossy(&probe.stdout).trim() == "probe") {
+        eprintln!("skipped the bash run: no working bash on PATH");
         return;
-    };
+    }
+    let mut bash = Process::new("bash").arg("-s").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("bash");
     std::io::Write::write_all(&mut bash.stdin.take().expect("stdin is piped"), &script).expect("bash reads the script");
     let output = bash.wait_with_output().expect("bash finishes");
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "ok", "{}", String::from_utf8_lossy(&output.stderr));
