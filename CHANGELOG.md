@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/11/29 20:14:05.862026
++ Revised: 	2026/11/30 07:29:53.884541
 -->
 
 # Changelog
@@ -11,6 +11,8 @@ All notable changes to metadata will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-11-30
 
 ### Added
 
@@ -39,6 +41,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The label column of `metadata --config` and the settings screen is two characters wider, to fit
   `check_automatically`.
+
+### Fixed
+
+- On Linux and macOS, a file standing where the settings folder goes no longer stops `metadata --config edit`
+  before it can say what is wrong.
 
 ## [0.1.0] - 2026-11-29
 
