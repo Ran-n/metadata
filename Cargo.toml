@@ -2,7 +2,7 @@
 name = "metadata"
 description = "Create, view, update and delete author and date headers in source files"
 authors = ["Ran# <ran.hash@proton.me>"]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false
