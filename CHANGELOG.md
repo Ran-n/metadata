@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/11/30 07:29:53.884541
++ Revised: 	2026/11/30 12:43:24.907940
 -->
 
 # Changelog
@@ -11,6 +11,11 @@ All notable changes to metadata will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- The Linux and macOS setup leaves an uninstaller, `~/.local/share/metadata/uninstall.sh`, so metadata can be removed
+  after the setup file is deleted; the setup names it when it finishes.
 
 ## [0.2.0] - 2026-11-30
 

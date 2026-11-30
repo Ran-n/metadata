@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.504583
-+ Revised: 	2026/11/29 20:09:32.846790
++ Revised: 	2026/11/30 12:43:44.600037
 -->
 
 <div align="center">
@@ -114,8 +114,9 @@ Each system has a setup and a portable program:
 
 - **Setup:** on Windows, run it; it installs for you alone (no administrator), puts metadata on your `PATH` and adds a
   Start menu entry that opens its settings. On Linux and macOS, run `sh metadata-<version>-<system>-setup.sh`: it
-  installs `~/.local/bin/metadata` without sudo and puts that folder on your `PATH`; `--uninstall` removes it.
-  Uninstalling keeps your settings.
+  installs `~/.local/bin/metadata` without sudo and puts that folder on your `PATH`;
+  `sh ~/.local/share/metadata/uninstall.sh` removes it, even once the setup file is gone. Uninstalling keeps your
+  settings.
 - **Portable:** one self-contained file; put it in a folder on your `PATH`, renamed to `metadata` (`metadata.exe` on
   Windows). On Linux and macOS, `chmod +x` it first. The Linux programs are static, so they run on any distribution.
 

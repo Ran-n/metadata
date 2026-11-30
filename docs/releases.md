@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:17.574911
-+ Revised: 	2026/11/29 20:53:12.463428
++ Revised: 	2026/11/30 12:43:24.792712
 -->
 
 # Releases
@@ -39,7 +39,9 @@ updater can replace the program, and both leave the settings when uninstalled.
   setup upgrades in place; after an in-app update the program corrects that entry's version itself.
 - **Linux and macOS** (`packaging/unix/`): a `sh` script carrying the program, installing it as
   `~/.local/bin/metadata` (or `$XDG_BIN_HOME`, or `METADATA_INSTALL_DIR`) and adding that folder to `PATH` in
-  `~/.profile` (and `~/.zprofile` on macOS) when it isn't there; `--uninstall` takes both away again.
+  `~/.profile` (and `~/.zprofile` on macOS) when it isn't there; `--uninstall` takes both away again, and so does the
+  uninstaller it leaves at `~/.local/share/metadata/uninstall.sh` (the script without the program, uninstalling by
+  default), so a deleted setup file doesn't strand an installation.
 
 Build and test them locally:
 

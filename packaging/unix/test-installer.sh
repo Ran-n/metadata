@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/29 20:04:28.201839
-#+ Revised: 	2026/11/29 20:09:33.503704
+#+ Revised: 	2026/11/30 12:43:44.628022
 # ------------------------------------------------------------------------------
 
 # Installs, reinstalls and uninstalls a Linux or macOS setup, checking each step; run before any upload.
@@ -44,6 +44,13 @@ found=$(env -i HOME="$home" PATH=/usr/bin:/bin sh -lc 'command -v metadata' || t
 [ "$found" = "$bin" ] && ok "a new login shell finds $found" || fail "a new login shell finds \"$found\", not $bin"
 grep -q "^bin=$bin\$" "$home/.local/share/metadata/installed" && ok "the manifest names the program" ||
     fail "the manifest doesn't name $bin"
+uninstaller=$home/.local/share/metadata/uninstall.sh
+[ -x "$uninstaller" ] && ok "the uninstaller is at $uninstaller" || fail "no uninstaller at $uninstaller"
+grep -q '^__METADATA_PROGRAM_BELOW__$' "$uninstaller" && fail "the uninstaller carries the program"
+grep -q '^DEFAULT=uninstall$' "$uninstaller" && ok "the uninstaller is the script alone, uninstalling by default" ||
+    fail "the uninstaller doesn't uninstall by default"
+grep -q "sh $uninstaller" "$scratch/install.log" && ok "the setup names the uninstaller" ||
+    fail "the setup doesn't say how to uninstall: $(cat "$scratch/install.log")"
 
 run >"$scratch/reinstall.log" || { cat "$scratch/reinstall.log"; fail "installing again failed"; }
 [ "$("$bin" --version)" = "metadata $version" ] && ok "installing again over itself works" || fail "reinstall broke it"
@@ -55,8 +62,20 @@ run --uninstall >"$scratch/uninstall.log" || { cat "$scratch/uninstall.log"; fai
 [ ! -e "$bin" ] && ok "uninstalling removes the program" || fail "$bin is still there"
 [ ! -e "$home/.local/bin/.metadata.old-123" ] && ok "and the updater's leftovers" || fail "a leftover is still there"
 [ ! -e "$home/.local/share/metadata" ] && ok "and the manifest" || fail "$home/.local/share/metadata is still there"
-[ "$(cat "$home/.profile")" = "$before" ] && ok "the profile is as it was" || fail "the profile changed: $(cat "$home/.profile")"
+[ "$(cat "$home/.profile")" = "$before" ] && ok "the profile is as it was" ||
+    fail "the profile changed: $(cat "$home/.profile")"
 [ -f "$settings" ] && ok "the settings stay" || fail "the settings went"
 if run --uninstall >/dev/null 2>&1; then fail "uninstalling twice didn't say it isn't installed"; fi
 ok "uninstalling again says it isn't installed"
+
+# once the setup file is gone: install, then uninstall with the uninstaller alone
+run >"$scratch/install-again.log" || { cat "$scratch/install-again.log"; fail "installing after uninstalling failed"; }
+env -i HOME="$home" PATH=/usr/bin:/bin sh "$uninstaller" >"$scratch/uninstaller.log" ||
+    { cat "$scratch/uninstaller.log"; fail "the uninstaller didn't uninstall"; }
+[ ! -e "$bin" ] && ok "the uninstaller removes the program" || fail "$bin is still there after the uninstaller"
+[ ! -e "$home/.local/share/metadata" ] && ok "and itself, with the manifest" ||
+    fail "$home/.local/share/metadata is still there: $(ls -A "$home/.local/share/metadata")"
+[ "$(cat "$home/.profile")" = "$before" ] && ok "the profile is as it was" ||
+    fail "the profile changed: $(cat "$home/.profile")"
+[ -f "$settings" ] && ok "the settings stay after the uninstaller" || fail "the settings went"
 printf 'the setup %s passed\n' "$setup"

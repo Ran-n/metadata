@@ -6,14 +6,17 @@
 #   sh @SETUP_NAME@ --uninstall  remove it again; your settings stay
 #   sh @SETUP_NAME@ --help
 #
-# METADATA_INSTALL_DIR=<folder> installs somewhere else. Nothing outside that folder, ~/.profile (and ~/.zprofile
-# on macOS) and ~/.local/share/metadata is touched.
+# Installing also leaves an uninstaller, ~/.local/share/metadata/uninstall.sh: `sh` it to remove metadata once this
+# file is gone. METADATA_INSTALL_DIR=<folder> installs somewhere else. Nothing outside that folder, ~/.profile (and
+# ~/.zprofile on macOS) and ~/.local/share/metadata is touched.
 set -eu
 
 APP=metadata
 VERSION=@VERSION@
 TARGET=@TARGET@
 MARK='# metadata installer: its folder on PATH'
+# what this file does when run with no option; the uninstaller is its script part with "uninstall" here
+DEFAULT=install
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'metadata setup: %s\n' "$*" >&2; exit 1; }
@@ -21,6 +24,7 @@ fail() { printf 'metadata setup: %s\n' "$*" >&2; exit 1; }
 bin_dir=${METADATA_INSTALL_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}
 data_dir=${XDG_DATA_HOME:-$HOME/.local/share}/$APP
 manifest=$data_dir/installed
+uninstaller=$data_dir/uninstall.sh
 
 profiles() {
     printf '%s\n' "$HOME/.profile"
@@ -54,6 +58,15 @@ add_to_path() {
         say "added $bin_dir to PATH in $profile (open a new terminal to use it)"
         printf '%s\n' "$profile" >>"$manifest.profiles"
     done
+}
+
+# Writes this file's script part, without the program from line $1 on, as the uninstaller: run with no option,
+# it uninstalls.
+write_uninstaller() {
+    awk -v start="$1" 'NR >= start - 1 { exit } $0 == "DEFAULT=install" { $0 = "DEFAULT=uninstall" } { print }' \
+        "$0" >"$uninstaller.new-$$"
+    chmod 755 "$uninstaller.new-$$"
+    mv -f "$uninstaller.new-$$" "$uninstaller"
 }
 
 # Removes the two lines add_to_path wrote, and the blank line before them.
@@ -91,9 +104,10 @@ install() {
     mv -f "$new" "$bin_dir/$APP"
     trap - EXIT
     printf 'bin=%s\n' "$bin_dir/$APP" >"$manifest"
+    write_uninstaller "$line"
     say "installed $APP $VERSION as $bin_dir/$APP"
     if ! on_path "$bin_dir"; then add_to_path; fi
-    say "run \"$APP --config edit\" to set the author new headers name; \"sh $0 --uninstall\" removes it"
+    say "run \"$APP --config edit\" to set the author new headers name; \"sh $uninstaller\" removes it"
 }
 
 uninstall() {
@@ -106,15 +120,15 @@ uninstall() {
         if [ -e "$leftover" ]; then rm -f "$leftover"; fi
     done
     remove_from_path
-    rm -f "$manifest"
+    rm -f "$manifest" "$uninstaller"
     if [ -d "$data_dir" ] && [ -z "$(ls -A "$data_dir")" ]; then rmdir "$data_dir"; fi
     say "removed $program; your settings are where they were"
 }
 
 case "${1:-}" in
-    "") install ;;
+    "") "$DEFAULT" ;;
     --uninstall) uninstall ;;
-    -h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h | --help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) fail "unknown option $1: run with --help" ;;
 esac
 exit 0

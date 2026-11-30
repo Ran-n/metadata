@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 08:21:17.288884
-+ Revised: 	2026/11/29 20:09:32.931643
++ Revised: 	2026/11/30 12:43:31.087731
 -->
 
 # Design decisions
@@ -434,7 +434,9 @@ installed copy exactly as it replaces a portable one, by downloading the portabl
   folder for a user's programs) and adding it to `PATH` in `~/.profile` (and `~/.zprofile` on macOS) only when missing.
   A `.deb`, `.rpm` or `.pkg` installs as root into system folders, where the updater couldn't replace the program, and
   each covers one family of systems; one script covers them all. It keeps a small manifest in
-  `~/.local/share/metadata` so `--uninstall` removes exactly what it added.
+  `~/.local/share/metadata` so `--uninstall` removes exactly what it added, and beside it `uninstall.sh`: the setup's
+  script part alone, uninstalling when run with no option. Downloaded setups get deleted, and an uninstall that needs
+  the download would then have no way out; Inno Setup likewise keeps its uninstaller in the install folder.
 - **The release workflow** (`.github/workflows/release.yml`) runs on the tag: tag against `Cargo.toml` and
   `CHANGELOG.md`, the tests on Linux, Windows and macOS, then one runner per target builds the program, checks it
   answers `--version` with the release's version, builds and tests the setup, writes and checks the `.b3` files and
