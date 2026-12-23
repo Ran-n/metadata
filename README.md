@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.504583
-+ Revised: 	2026/11/30 12:43:44.600037
++ Revised: 	2026/12/23 23:17:04.446332
 -->
 
 <div align="center">
@@ -100,7 +100,7 @@ in the current style, keeping its Authors and Created.
 ## Download and install
 
 Download the program for your system from the [latest release](https://github.com/Ran-n/metadata/releases/latest)
-(also on [GitLab](https://gitlab.com/Ran-n/metadata/-/releases) and [Codeberg](https://codeberg.org/ran-n/metadata/releases)).
+(also on [GitLab](https://gitlab.com/Ran-n/metadata/-/releases)).
 Each system has a setup and a portable program:
 
 | System | Setup | Portable |

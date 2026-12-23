@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/11/30 12:47:12.206021
++ Revised: 	2026/12/23 23:17:04.611600
 -->
 
 # Changelog
@@ -11,6 +11,11 @@ All notable changes to metadata will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Removed
+
+- Removed Codeberg as a place for the code and releases: they are on GitHub and GitLab. What was already there stays,
+  but is no longer updated.
 
 ## [0.3.0] - 2026-11-30
 

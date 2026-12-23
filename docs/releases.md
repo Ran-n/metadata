@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:17.574911
-+ Revised: 	2026/11/30 12:43:24.792712
++ Revised: 	2026/12/23 23:17:04.520074
 -->
 
 # Releases
@@ -103,7 +103,7 @@ Losing both keys means a manual download for everyone. The signing key never goe
    Before tagging, a hand-started run of the Release workflow (Actions → Release → Run workflow) builds and tests
    everything without publishing.
 3. Bump the version, move `[Unreleased]` in `CHANGELOG.md` to the new version, commit, tag `vX.Y.Z` and push the
-   branch and the tag to GitHub, GitLab and Codeberg.
+   branch and the tag to GitHub and GitLab.
 4. The tag starts `.github/workflows/release.yml`: it checks the tag against `Cargo.toml` and the changelog, runs
    the tests on Linux, Windows and macOS, builds and tests every program and setup on its own runner, writes and
    checks the `.b3` files, attests each file's provenance and publishes a **draft** release with the 24 files.
@@ -111,6 +111,6 @@ Losing both keys means a manual download for everyone. The signing key never goe
    (`cd dist && b3sum --check *.b3`, and `gh attestation verify <file> --repo Ran-n/metadata` for each), sign them as
    above from the tag's checkout, verify, and upload the `.minisig` files to the draft
    (`gh release upload vX.Y.Z dist/*.minisig`).
-6. Create the release `metadata X.Y.Z` on GitLab and Codeberg with the same notes and all 36 files; check each forge
+6. Create the release `metadata X.Y.Z` on GitLab with the same notes and all 36 files; check that it
    lists every file at its size. GitLab must carry everything: the updater asks it on every check.
 7. Publish the GitHub draft. The updater sees only published releases, and offers nothing without its `.minisig`.
