@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.770037
-+ Revised: 	2026/11/29 20:14:05.828834
++ Revised: 	2026/12/24 03:22:10.867751
 -->
 
 Thank you for your interest in contributing.
@@ -57,6 +57,8 @@ Open an issue that describes the problem, your proposed solution, and the altern
 4. Update the changelog when preparing the commit, then commit using the style below.
 5. Open a pull request against `main`.
 6. Describe why the change is needed and how you verified it.
+
+`bash packaging/ci.sh` runs every check below but the coverage, and `cargo audit`; it must pass.
 
 Run the tests with `cargo test --all-targets` (`-- --include-ignored` adds the real-terminal tests). Line coverage must
 stay at or above 98%: `cargo llvm-cov --all-targets --fail-under-lines 98`. Raise that number as coverage grows,

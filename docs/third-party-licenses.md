@@ -144,7 +144,7 @@ metadata is under the PayBack License (PBL) v2.0 (see [LICENSE](../LICENSE)). It
 | serde | 1.0.229 | MIT OR Apache-2.0 |
 | serde_core | 1.0.229 | MIT OR Apache-2.0 |
 | serde_derive | 1.0.229 | MIT OR Apache-2.0 |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | sha2 | 0.11.2 | MIT OR Apache-2.0 |
 | signal-hook | 0.3.18 | Apache-2.0 OR MIT |
 | signal-hook-mio | 0.2.5 | MIT OR Apache-2.0 |

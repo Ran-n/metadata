@@ -1,10 +1,11 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/29 20:04:27.593779
-#+ Revised: 	2026/11/29 20:53:12.598125
+#+ Revised: 	2026/12/24 03:22:10.987558
 # ------------------------------------------------------------------------------
 
-# The release: on pushing the tag vX.Y.Z, test on every system, build every target's portable program and setup,
+# The release: on pushing the tag vX.Y.Z, test on Linux and macOS (the maintainer's PC ran packaging/ci.sh, with the
+# tests on Windows, before the push), build every target's portable program and setup,
 # checksum and test them, attest where each came from, and publish a draft release with that version's changelog.
 # Signing happens afterwards on the maintainer's machine (docs/releases.md): the signing key never comes here.
 #
@@ -53,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -65,11 +66,6 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - name: Format and lint
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          cargo fmt --all --check
-          cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo test --locked --all-targets --no-fail-fast
 
   build:

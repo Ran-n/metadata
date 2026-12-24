@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/12/23 23:17:04.611600
++ Revised: 	2026/12/24 03:22:10.823486
 -->
 
 # Changelog
@@ -12,10 +12,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Changed where the checks run: `packaging/ci.sh`, on the PC before each push. A release repeats only the tests on Linux
+  and macOS.
+
 ### Removed
 
 - Removed Codeberg as a place for the code and releases: they are on GitHub and GitLab. What was already there stays,
   but is no longer updated.
+
+### Security
+
+- Updated `serde_json`: a deeply nested answer to the update check could crash the program (RUSTSEC-2026-0650).
 
 ## [0.3.0] - 2026-11-30
 
