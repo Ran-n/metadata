@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 20:04:29.180255
-+ Revised: 	2026/12/24 19:30:01.727449
++ Revised: 	2026/12/24 23:06:58.935770
 */
 
 //! The updater's operating-system side: the HTTP client's limits, swapping the program, download files and the cache
@@ -56,6 +56,17 @@ fn swapping_in_replaces_the_target_and_keeps_the_old_one_aside() {
     let old = install::swap_in(&new, &target, &|_| Ok(())).expect("swapped");
     assert_eq!((fs::read(&target).expect("there"), fs::read(&old).expect("aside")), (b"new".to_vec(), b"old".to_vec()));
     install::remove_file(&old).expect("removed");
+}
+
+#[test]
+fn swapping_in_bytes_writes_them_in_place_of_the_program() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let target = dir.path().join("program");
+    assert!(install::swap_in_bytes(b"new", &target).is_err(), "there is no program to replace");
+    assert_eq!(fs::read_dir(dir.path()).expect("the folder").count(), 0, "no copy is left");
+    fs::write(&target, b"old").expect("written");
+    let old = install::swap_in_bytes(b"new", &target).expect("swapped");
+    assert_eq!((fs::read(&target).expect("there"), fs::read(old).expect("aside")), (b"new".to_vec(), b"old".to_vec()));
 }
 
 #[test]

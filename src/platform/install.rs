@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:16.404697
-+ Revised: 	2026/12/24 19:29:58.909000
++ Revised: 	2026/12/24 23:06:58.881169
 */
 
 //! Putting a downloaded program in place of the running one, and the folder downloads go to.
@@ -11,7 +11,7 @@
 //! put back. A running program can't be deleted on Windows, so there the old copy is deleted once the program exits.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process;
 use std::time::{Duration, SystemTime};
@@ -26,13 +26,25 @@ pub fn probe_beside(target: &Path) -> io::Result<()> {
 /// Replaces the program at `target` with the file `new`, and returns where the old program was moved. Nothing moves
 /// unless `check` accepts the copy made beside `target`, so the bytes checked are the bytes put in place.
 pub fn swap_in(new: &Path, target: &Path, check: &dyn Fn(&Path) -> io::Result<()>) -> io::Result<PathBuf> {
+    swap(target, &|beside| fs::copy(new, beside).and_then(|_| check(beside)))
+}
+
+/// Replaces the program at `target` with one made of `bytes`, and returns where the old program was moved.
+pub fn swap_in_bytes(bytes: &[u8], target: &Path) -> io::Result<PathBuf> {
+    swap(target, &|beside| {
+        crate::platform::remove_if_present(beside)?;
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(beside)?;
+        file.write_all(bytes)?;
+        file.sync_all()
+    })
+}
+
+/// The swap itself; `make` puts the new program beside the old one.
+fn swap(target: &Path, make: &dyn Fn(&Path) -> io::Result<()>) -> io::Result<PathBuf> {
     let beside = sibling(target, "new");
     let old = sibling(target, "old");
-    if let Err(error) = fs::copy(new, &beside) {
+    if let Err(error) = make(&beside).and_then(|()| make_executable(&beside)).and_then(|()| fs::rename(target, &old)) {
         return Err(cleaned(error, crate::platform::remove_if_present(&beside)));
-    }
-    if let Err(error) = check(&beside).and_then(|()| make_executable(&beside)).and_then(|()| fs::rename(target, &old)) {
-        return Err(cleaned(error, fs::remove_file(&beside)));
     }
     if let Err(error) = fs::rename(&beside, target) {
         let restored = fs::rename(&old, target);

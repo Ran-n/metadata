@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 19:29:52.016759
-+ Revised: 	2026/12/24 19:29:52.016759
++ Revised: 	2026/12/24 23:06:58.908843
 */
 
 //! Reading files another account may have written, as an administrator: only an ordinary file, never a link, directly
@@ -32,13 +32,18 @@ pub fn plain_file(path: &Path) -> io::Result<PathBuf> {
 
 /// The text of the ordinary file `path`, which may hold at most `limit` bytes.
 pub fn read_text(path: &Path, limit: u64) -> io::Result<String> {
+    String::from_utf8(read(path, limit)?).map_err(|_| refused("it isn't text"))
+}
+
+/// The bytes of the ordinary file `path`, at most `limit` of them.
+pub fn read(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     // one handle, read no further than the limit: the file can grow after it was looked at
     File::open(plain_file(path)?)?.take(limit + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > limit {
         return Err(refused("it is too large"));
     }
-    String::from_utf8(bytes).map_err(|_| refused("it isn't text"))
+    Ok(bytes)
 }
 
 fn refused(why: &str) -> io::Error {

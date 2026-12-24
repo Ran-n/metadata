@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/12/24 22:25:15.477746
++ Revised: 	2026/12/24 23:06:58.736389
 -->
 
 # Changelog
@@ -11,6 +11,14 @@ All notable changes to metadata will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+The first release with what 0.4.0 lists: 0.4.0 was tagged but never published.
+
+### Security
+
+- Kept an administrator's update out of the download folder: it wrote its result there, where another program of the
+  same user could have led the write elsewhere. It is now written beside the program.
+- Read the download once in an administrator's update, and wrote the same bytes that were checked.
 
 ## [0.4.0] - 2026-12-24
 

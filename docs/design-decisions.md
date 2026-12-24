@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 08:21:17.288884
-+ Revised: 	2026/12/24 19:29:53.056501
++ Revised: 	2026/12/24 23:06:58.766351
 -->
 
 # Design decisions
@@ -384,10 +384,11 @@ tool follows it, and where it differs.
   when making a file beside the program is refused, metadata runs its own program again with administrator rights, as
   `metadata --replace-installed <download>`, and waits. That run trusts nothing it is given. It replaces only its own
   program, and only with a file named as a download, reached through no link, whose signature by a built-in key names
-  this system's program in a newer version. It checks the copy it made beside the program, where nobody else can change
-  it. It corrects the all-users entry of the installed apps, leaves the old program for Windows to delete at the next
-  restart, and answers by exit code (0 done, 1 refused, 3 done with something to say) with one line in
-  `<download>.reason`. Asking for administrator rights has no safe Rust interface, so `platform/elevate.rs` holds the
+  this system's program in a newer version. It reads the download once, checks the bytes it read and writes those, so
+  nobody can change them in between. It corrects the all-users entry of the installed apps, leaves the old program for
+  Windows to delete at the next restart, and answers by exit code (0 done, 1 refused, 3 done with something to say) with
+  one line in `.metadata.exe.reason` beside the program. It writes and deletes nothing in the download folder, which is
+  the user's: any program of theirs could turn it into a link that leads an administrator's write elsewhere. Asking for administrator rights has no safe Rust interface, so `platform/elevate.rs` holds the
   crate's only `unsafe` code; the lint is `deny` rather than `forbid`, and each call says why.
 - **`metadata-sign`** (`src/bin/metadata-sign.rs`, `src/tools/sign.rs`) makes the key pair, signs release files of
   the checkout's version, checks them and prints the built-in keys and the asset names. Secret keys are one line of

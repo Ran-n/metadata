@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:16.895373
-+ Revised: 	2026/12/24 19:29:57.624694
++ Revised: 	2026/12/24 23:06:58.853320
 */
 
 //! The verified download. Nothing is fetched before the step above it passes:
@@ -29,7 +29,7 @@ use crate::platform::http::{Body, Http, NetError};
 use crate::platform::install;
 
 /// The largest program accepted.
-const MAX_BYTES: u64 = 200 * 1024 * 1024;
+pub(super) const MAX_BYTES: u64 = 200 * 1024 * 1024;
 /// The checksum and signature files are a line or four.
 const SMALL_CAP: u64 = 1024;
 /// Waiting longer than this for the next piece gives up.
