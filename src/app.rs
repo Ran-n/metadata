@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 08:21:16.870058
-+ Revised: 	2026/11/29 20:09:33.973142
++ Revised: 	2026/12/24 19:29:55.168310
 */
 
 //! The composition root: reads the command line, runs the command on the file and reports the result.
@@ -26,7 +26,10 @@ mod failure;
 mod settings;
 mod update;
 
-pub use context::{AutomaticCheck, Context, Editor, Program, Prompt, Replaced, SystemEditor, Terminal, ThisProgram};
+pub use context::{
+    AutomaticCheck, Context, Download, Editor, Program, Prompt, Replaced, SystemEditor, Terminal, ThisProgram,
+    administrator_run,
+};
 use failure::Failure;
 pub use settings::AUTHOR_VARIABLE;
 

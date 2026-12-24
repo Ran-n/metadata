@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 08:21:16.735770
-+ Revised: 	2026/11/29 20:09:37.364362
++ Revised: 	2026/12/24 19:29:57.764774
 */
 
 //! The `metadata` command: hands its arguments, the real environment, the terminal, the editor, the settings screen
@@ -15,6 +15,10 @@ use metadata::cli::tui::Tui;
 use metadata::platform;
 
 fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = app::administrator_run(&args, &platform::env_var) {
+        return code;
+    }
     let mut streams = Streams { out: io::stdout().lock(), err: io::stderr().lock() };
     let automatic_check = if platform::is_interactive() { AutomaticCheck::InTerminal } else { AutomaticCheck::Off };
     let mut context = Context {
@@ -25,5 +29,5 @@ fn main() -> ExitCode {
         program: &mut ThisProgram,
         automatic_check,
     };
-    app::run(std::env::args().skip(1), &mut streams, &mut context)
+    app::run(args, &mut streams, &mut context)
 }

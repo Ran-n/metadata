@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.504583
-+ Revised: 	2026/12/23 23:17:04.446332
++ Revised: 	2026/12/24 19:29:52.513075
 -->
 
 <div align="center">
@@ -112,8 +112,9 @@ Each system has a setup and a portable program:
 | macOS, Intel | `metadata-<version>-macos-x86_64-setup.sh` | `metadata-<version>-macos-x86_64-portable` |
 | macOS, Apple silicon | `metadata-<version>-macos-aarch64-setup.sh` | `metadata-<version>-macos-aarch64-portable` |
 
-- **Setup:** on Windows, run it; it installs for you alone (no administrator), puts metadata on your `PATH` and adds a
-  Start menu entry that opens its settings. On Linux and macOS, run `sh metadata-<version>-<system>-setup.sh`: it
+- **Setup:** on Windows, run it; it installs for everyone on the computer, so Windows asks for administrator permission
+  (you can choose to install it only for you, which needs none), puts metadata on `PATH` and adds a Start menu entry that
+  opens its settings. On Linux and macOS, run `sh metadata-<version>-<system>-setup.sh`: it
   installs `~/.local/bin/metadata` without sudo and puts that folder on your `PATH`;
   `sh ~/.local/share/metadata/uninstall.sh` removes it, even once the setup file is gone. Uninstalling keeps your
   settings.
@@ -143,7 +144,8 @@ the keys existed and have checksums only.
 only says whether one is out. Run in a terminal, metadata also looks once a day and prints one line when a new release
 is out; `metadata --update skip` silences that line until a newer one, and `check_automatically = false` in the
 settings (`metadata --config edit`) turns the daily look off. A download is installed only when its signature and
-checksum hold. A copy built from source never updates itself.
+checksum hold. When metadata is installed for all users on Windows, updating asks for administrator permission. A copy
+built from source never updates itself.
 
 **Privacy:** the daily look asks GitHub and GitLab for the latest release, sending only the address and
 `User-Agent: metadata/<version>`: nothing about you, your files or your computer. It never runs in hooks, pipes or

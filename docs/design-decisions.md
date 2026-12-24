@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 08:21:17.288884
-+ Revised: 	2026/12/24 03:22:10.947554
++ Revised: 	2026/12/24 19:29:53.056501
 -->
 
 # Design decisions
@@ -24,6 +24,7 @@ src/
 │   ├── settings.rs    the author of new headers: found, asked for, set, shown
 │   ├── update.rs      the updater (section 12)
 │   ├── update/
+│   │   ├── administrator.rs   replacing a program only an administrator may
 │   │   ├── check.rs       which build this is, the forges, the check, when checks last happened
 │   │   ├── download.rs    the verified download
 │   │   ├── command.rs     --update, --update check, --update skip
@@ -77,6 +78,8 @@ src/
 │   ├── editor.rs      running the user's text editor
 │   ├── terminal.rs    asking a question in the terminal
 │   ├── http.rs        the one HTTP client: HTTPS only, short error reasons
+│   ├── elevate.rs     running this program as an administrator (the only unsafe code)
+│   ├── vetted.rs      files an administrator's run may read: no links
 │   ├── install.rs     swapping the program, leftover downloads
 │   ├── install_record.rs  the Windows installed-apps entry's version after an update
 │   └── secret.rs      random keys, a key typed without being shown
@@ -377,6 +380,15 @@ tool follows it, and where it differs.
   200 MiB, 60 seconds without data and 30 minutes in all; anything that fails deletes the file. The new program is
   copied whole beside the old one before anything moves, then swapped in; a failed swap puts the old one back. On
   Windows the old copy is deleted when the program exits (`self_replace::self_delete_at`, used for nothing else).
+- **A folder only an administrator may write** (`app/update/administrator.rs`), such as the all-users installation's:
+  when making a file beside the program is refused, metadata runs its own program again with administrator rights, as
+  `metadata --replace-installed <download>`, and waits. That run trusts nothing it is given. It replaces only its own
+  program, and only with a file named as a download, reached through no link, whose signature by a built-in key names
+  this system's program in a newer version. It checks the copy it made beside the program, where nobody else can change
+  it. It corrects the all-users entry of the installed apps, leaves the old program for Windows to delete at the next
+  restart, and answers by exit code (0 done, 1 refused, 3 done with something to say) with one line in
+  `<download>.reason`. Asking for administrator rights has no safe Rust interface, so `platform/elevate.rs` holds the
+  crate's only `unsafe` code; the lint is `deny` rather than `forbid`, and each call says why.
 - **`metadata-sign`** (`src/bin/metadata-sign.rs`, `src/tools/sign.rs`) makes the key pair, signs release files of
   the checkout's version, checks them and prints the built-in keys and the asset names. Secret keys are one line of
   hex, read from a file or piped in, never printed.
@@ -396,7 +408,9 @@ tool follows it, and where it differs.
   running beside the settings screen never makes the screen's save see a file changed meanwhile.
 - **Ctrl+C during a download** ends the program at once instead of cancelling and waiting; the unfinished file is
   deleted by the next `--update` once it is over 40 minutes old.
-- **No installed-app record to update:** metadata has no installer yet, so a copy is always portable.
+- **The installed-app record** is corrected as soon as the program is replaced (section 13).
+- **An installed copy also downloads the portable program,** not its setup. The setup adds nothing that changes between
+  versions but the program, so its shortcuts and uninstaller stay right.
 - **No logging framework:** a command-line tool's errors and notes go to stderr as sentences, and nothing else is
   written, so hooks and scripts stay quiet.
 
@@ -421,11 +435,15 @@ desktop setup does needs a meaning here.
 **Decision.** Six targets (Windows, Linux and macOS, each on x86-64 and ARM64), each with
 `metadata-<v>-<target>-portable[.exe]` and `metadata-<v>-<target>-setup.exe|.sh`, named by `model/update/target.rs`
 alone (`metadata-sign asset-name <target> [setup]` hands the names to the scripts). Both setups install the very
-program the portable file is, per user and without elevation, into a folder the user owns, so the updater replaces an
-installed copy exactly as it replaces a portable one, by downloading the portable file.
+program the portable file is, so the updater replaces an installed copy as it replaces a portable one, by downloading
+the portable file.
 
-- **Windows:** Inno Setup 6. A command-line tool is used from a terminal, so the setup puts its folder on the user's
-  `PATH`; the Start menu entry (and the optional desktop one) opens the settings screen, the one part of metadata that
+- **Windows:** Inno Setup 6, for all users unless told otherwise. That needs administrator permission, to install and at
+  each update; installing for one user is the setup's second choice and never needs it. `PrivilegesRequiredOverridesAllowed`
+  has to include `dialog`: without it Setup ignores the mode an existing copy has, and a newer setup would add a second
+  copy for all users beside one user's. A command-line tool is used from a terminal, so the setup puts its folder on
+  `PATH`, the computer's or the user's as the mode says. The computer's `PATH` serves every program, so the setup writes
+  it only after reading it, adds and removes only its own entry, and keeps the value's type. The Start menu entry (and the optional desktop one) opens the settings screen, the one part of metadata that
   is a screen. The installed apps list names it `metadata`, by Breren; a fixed application id makes a newer setup
   upgrade in place. An in-app update corrects that list's version right after replacing the program
   (`platform/install_record.rs`), rather than at the next start as a desktop app does: a command-line tool runs in hooks
@@ -446,7 +464,7 @@ installed copy exactly as it replaces a portable one, by downloading the portabl
 
 **Consequences.** Each setup has a test script that installs into a scratch folder, checks every piece, reinstalls,
 uninstalls and fails on anything left behind; CI runs it before uploading. The Windows test uses the real Start menu,
-desktop, `PATH` and installed apps list, so it refuses to run while metadata is installed for the user; the Unix test
+desktop, `PATH` and installed apps list, so it refuses to run while metadata is installed; the Unix test
 uses a scratch home. Known limits: no operating-system code signing, so Windows SmartScreen and macOS Gatekeeper warn
 about a downloaded setup (a `sh` script run with `sh` isn't quarantined); the installed apps entry has the default
 program icon, as metadata has no icon of its own.

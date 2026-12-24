@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 08:21:17.156810
-+ Revised: 	2026/11/29 20:31:51.974970
++ Revised: 	2026/12/24 19:29:59.230888
 */
 
 //! Runs the real `metadata` binary on real files in a temporary folder, as a user would.
@@ -237,4 +237,23 @@ fn about_names_the_build_author_company_license_and_links() {
     ] {
         assert!(out.contains(expected), "{expected:?} in {out}");
     }
+}
+
+// ---- the updater's administrator run ----
+
+#[test]
+fn the_administrators_run_refuses_a_build_from_source_and_what_is_not_a_download() {
+    let (_dir, path) = file("a.rs", b"x\n");
+    let run = |target: Option<&str>, args: &[&str]| {
+        let mut command = metadata();
+        command.env_remove("METADATA_RELEASE_TARGET");
+        if let Some(target) = target {
+            command.env("METADATA_RELEASE_TARGET", target);
+        }
+        command.arg("--replace-installed").args(args).assert().code(1).stdout("");
+    };
+    let path = path.to_str().expect("a path");
+    run(None, &[path]);
+    run(Some("windows-x86_64"), &[path]);
+    run(Some("windows-x86_64"), &[]);
 }

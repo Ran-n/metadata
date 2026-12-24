@@ -1,7 +1,7 @@
 <#
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 20:04:28.701815
-+ Revised: 	2026/11/29 20:09:33.879925
++ Revised: 	2026/12/24 19:29:55.035915
 #>
 
 <#
@@ -9,10 +9,12 @@
 Installs, reinstalls and uninstalls a Windows installer silently, checking each step; run before any upload.
 
 .DESCRIPTION
-Installs into a scratch folder inside target\ with every task on (PATH and the desktop shortcut), then checks the
-program, the installed-app record, both shortcuts, PATH and `metadata --version`; installs again over itself;
-uninstalls and fails if anything is left. Refuses to run while metadata is really installed, since the record and the
-shortcuts are per user and would be overwritten. Deletes nothing outside target\.
+Installs for this user alone into a scratch folder inside target\ with every task on (PATH and the desktop shortcut),
+then checks the program, the installed-app record, both shortcuts, PATH and `metadata --version`; installs again over
+itself without naming the mode, which must stay; uninstalls and fails if anything is left, or if PATH isn't exactly
+what it was. With administrator rights it then does the same as a new user would, naming no mode: that installs for
+all users, into Program Files. Refuses to run while metadata is really installed, since its record, shortcuts and PATH
+would be overwritten. Deletes nothing outside target\ but through the uninstaller.
 
 .PARAMETER Installer
 The installer to test.
@@ -24,9 +26,24 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $buildDir = Join-Path $root 'target'
-$recordKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{732AAAB3-82D6-4558-BAF6-A447CD454CD0}_is1'
-$startShortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'metadata.lnk'
-$desktopShortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'metadata.lnk'
+$recordPath = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{732AAAB3-82D6-4558-BAF6-A447CD454CD0}_is1'
+# where each mode writes: the installed-app record, the shortcuts and PATH
+$oneUser = @{
+    Name = 'one user'
+    Record = "HKCU:\$recordPath"
+    Shortcuts = @((Join-Path ([Environment]::GetFolderPath('Programs')) 'metadata.lnk'),
+        (Join-Path ([Environment]::GetFolderPath('Desktop')) 'metadata.lnk'))
+    Hive = [Microsoft.Win32.Registry]::CurrentUser
+    Environment = 'Environment'
+}
+$allUsers = @{
+    Name = 'all users'
+    Record = "HKLM:\$recordPath"
+    Shortcuts = @((Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'metadata.lnk'),
+        (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'metadata.lnk'))
+    Hive = [Microsoft.Win32.Registry]::LocalMachine
+    Environment = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+}
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
 
 $manifest = Get-Content -LiteralPath (Join-Path $root 'Cargo.toml') -Raw
@@ -38,12 +55,18 @@ function Assert-That([bool]$Condition, [string]$What) {
     Write-Output "ok: $What"
 }
 
-function Get-UserPath {
-    (Get-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -ErrorAction SilentlyContinue).Path
+# PATH as it is stored, variables not expanded, and its type.
+function Get-StoredPath($Mode) {
+    $key = $Mode.Hive.OpenSubKey($Mode.Environment)
+    try {
+        $value = $key.GetValue('Path', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $kind = if ($null -eq $value) { 'none' } else { $key.GetValueKind('Path') }
+        @{ Value = [string]$value; Text = "$kind $value" }
+    } finally { $key.Dispose() }
 }
 
-function Test-PathNames([string]$Folder) {
-    @((Get-UserPath) -split ';' | Where-Object { $_.TrimEnd('\') -ieq $Folder.TrimEnd('\') }).Count -gt 0
+function Measure-PathEntry($Mode, [string]$Folder) {
+    @((Get-StoredPath $Mode).Value -split ';' | Where-Object { $_.TrimEnd('\') -ieq $Folder }).Count
 }
 
 function Get-ShortcutTarget([string]$Link) {
@@ -56,18 +79,70 @@ function Invoke-Quietly([string]$Program, [string[]]$Arguments) {
     if ($process.ExitCode -ne 0) { throw "$Program exited with $($process.ExitCode)" }
 }
 
-function Install-Into([string]$Folder, [string]$Log) {
-    Invoke-Quietly $Installer @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$Folder`"",
-        '/TASKS="addtopath,desktopicon"', "/LOG=`"$Log`"")
+function Install-Quietly([string]$Log, [string[]]$Options) {
+    Invoke-Quietly $Installer (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS="addtopath,desktopicon"',
+        "/LOG=`"$Log`"") + $Options)
 }
 
-function Uninstall-Recorded([string]$Folder) {
-    $record = Get-ItemProperty -LiteralPath $recordKey
+function Uninstall-Recorded($Mode, [string]$Folder) {
+    $record = Get-ItemProperty -LiteralPath $Mode.Record
     if ($record.UninstallString -notmatch '^"([^"]+)"') { throw "the record has no uninstaller: $($record.UninstallString)" }
     Invoke-Quietly $Matches[1] @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
     # the uninstaller copies itself to a temporary folder and finishes from there
     $deadline = (Get-Date).AddSeconds(60)
     while ((Test-Path -LiteralPath $Folder) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+}
+
+function Test-Installed($Mode, $Other, [string]$Folder) {
+    $exe = Join-Path $Folder 'metadata.exe'
+    Assert-That (Test-Path -LiteralPath $exe -PathType Leaf) "the program is at $exe"
+    $record = Get-ItemProperty -LiteralPath $Mode.Record
+    Assert-That ($record.DisplayName -eq 'metadata') "the installed-app record is named metadata ($($record.DisplayName))"
+    Assert-That ($record.DisplayVersion -eq $version) "the record shows version $version ($($record.DisplayVersion))"
+    Assert-That ($record.Publisher -eq 'Breren') "the record names Breren as publisher ($($record.Publisher))"
+    Assert-That ($record.InstallLocation.TrimEnd('\') -ieq $Folder) "the record points at $Folder"
+    Assert-That (-not (Test-Path -LiteralPath $Other.Record)) "there is no record for $($Other.Name)"
+    foreach ($link in $Mode.Shortcuts) {
+        Assert-That (Test-Path -LiteralPath $link) "the shortcut $link exists"
+        Assert-That ((Get-ShortcutTarget $link) -ieq $exe) "$link opens $exe"
+    }
+    Assert-That ((Measure-PathEntry $Mode $Folder) -eq 1) "the PATH of $($Mode.Name) names $Folder once"
+    $answer = (& $exe --version | Out-String).Trim()
+    Assert-That ($answer -eq "metadata $version") "metadata --version says the record's version ($answer)"
+}
+
+# Installs with $First, again with $Again, and uninstalls, in the mode those options should give.
+function Test-Mode($Mode, $Other, [string]$Folder, [string[]]$First, [string[]]$Again) {
+    Write-Output "for $($Mode.Name), into ${Folder}:"
+    $before = (Get-StoredPath $Mode).Text
+    $otherBefore = (Get-StoredPath $Other).Text
+    $done = $false
+    try {
+        Install-Quietly (Join-Path $scratch 'install.log') $First
+        Test-Installed $Mode $Other $Folder
+        Install-Quietly (Join-Path $scratch 'reinstall.log') $Again
+        Test-Installed $Mode $Other $Folder
+        Write-Output 'ok: installing again over itself works'
+        Assert-That ((Get-StoredPath $Other).Text -ceq $otherBefore) "the PATH of $($Other.Name) is untouched"
+
+        # what an update leaves until Windows restarts goes with the program
+        Set-Content -LiteralPath (Join-Path $Folder '.metadata.exe.old-1234') -Value 'the old program'
+        Uninstall-Recorded $Mode $Folder
+        Assert-That (-not (Test-Path -LiteralPath $Folder)) 'uninstalling removes the program folder'
+        foreach ($left in @($Mode.Record) + $Mode.Shortcuts) {
+            Assert-That (-not (Test-Path -LiteralPath $left)) "uninstalling removes $left"
+        }
+        $kept = (Get-StoredPath $Mode).Text
+        Assert-That ($kept -ceq $before -or ($before -eq 'none ' -and $kept -eq 'ExpandString ')) 'PATH is exactly what it was'
+        $done = $true
+    } finally {
+        foreach ($installed in @($Mode, $Other)) {
+            if (-not $done -and (Test-Path -LiteralPath $installed.Record)) {
+                Write-Output 'the test failed with metadata installed: uninstalling it'
+                Uninstall-Recorded $installed (Get-ItemProperty -LiteralPath $installed.Record).InstallLocation
+            }
+        }
+    }
 }
 
 function Remove-Scratch([string]$Folder) {
@@ -78,9 +153,10 @@ function Remove-Scratch([string]$Folder) {
     if (Test-Path -LiteralPath $full) { Remove-Item -LiteralPath $full -Recurse -Force }
 }
 
-foreach ($existing in @($recordKey, $startShortcut, $desktopShortcut)) {
+$programFolder = Join-Path $env:ProgramFiles 'metadata'
+foreach ($existing in @($oneUser.Record, $allUsers.Record, $programFolder) + $oneUser.Shortcuts + $allUsers.Shortcuts) {
     if (Test-Path -LiteralPath $existing) {
-        throw "metadata is installed for this user ($existing exists): uninstall it before running this test"
+        throw "metadata is installed ($existing exists): uninstall it before running this test"
     }
 }
 
@@ -88,40 +164,16 @@ $scratch = Join-Path $buildDir "installer-test-$PID"
 $app = Join-Path $scratch 'metadata'
 Remove-Scratch $scratch
 New-Item -ItemType Directory -Force -Path $scratch | Out-Null
-$failed = $true
 try {
-    Install-Into $app (Join-Path $scratch 'install.log')
-    $exe = Join-Path $app 'metadata.exe'
-    Assert-That (Test-Path -LiteralPath $exe -PathType Leaf) "the program is at $exe"
-    $record = Get-ItemProperty -LiteralPath $recordKey
-    Assert-That ($record.DisplayName -eq 'metadata') "the installed-app record is named metadata ($($record.DisplayName))"
-    Assert-That ($record.DisplayVersion -eq $version) "the record shows version $version ($($record.DisplayVersion))"
-    Assert-That ($record.Publisher -eq 'Breren') "the record names Breren as publisher ($($record.Publisher))"
-    Assert-That ($record.InstallLocation.TrimEnd('\') -ieq $app) "the record points at $app"
-    foreach ($link in @($startShortcut, $desktopShortcut)) {
-        Assert-That (Test-Path -LiteralPath $link) "the shortcut $link exists"
-        Assert-That ((Get-ShortcutTarget $link) -ieq $exe) "$link opens $exe"
+    $into = "/DIR=`"$app`""
+    Test-Mode $oneUser $allUsers $app @('/CURRENTUSER', $into) @()
+    $me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        Test-Mode $allUsers $oneUser $programFolder @() @()
+    } else {
+        Write-Warning 'the installation for all users was not tested: it needs administrator rights'
     }
-    Assert-That (Test-PathNames $app) "PATH names $app"
-    $answer = (& $exe --version | Out-String).Trim()
-    Assert-That ($answer -eq "metadata $($record.DisplayVersion)") "metadata --version says the record's version ($answer)"
-
-    Install-Into $app (Join-Path $scratch 'reinstall.log')
-    Assert-That ((& $exe --version | Out-String).Trim() -eq "metadata $version") 'installing again over itself works'
-    Assert-That (@((Get-UserPath) -split ';' | Where-Object { $_.TrimEnd('\') -ieq $app }).Count -eq 1) 'PATH names it once'
-
-    Uninstall-Recorded $app
-    Assert-That (-not (Test-Path -LiteralPath $app)) 'uninstalling removes the program folder'
-    Assert-That (-not (Test-Path -LiteralPath $recordKey)) 'uninstalling removes the installed-app record'
-    Assert-That (-not (Test-Path -LiteralPath $startShortcut)) 'uninstalling removes the Start menu shortcut'
-    Assert-That (-not (Test-Path -LiteralPath $desktopShortcut)) 'uninstalling removes the desktop shortcut'
-    Assert-That (-not (Test-PathNames $app)) 'uninstalling takes the folder off PATH'
-    $failed = $false
 } finally {
-    if ($failed -and (Test-Path -LiteralPath $recordKey)) {
-        Write-Output 'the test failed with metadata installed: uninstalling it'
-        Uninstall-Recorded $app
-    }
     Remove-Scratch $scratch
 }
 Write-Output "the installer $Installer passed"

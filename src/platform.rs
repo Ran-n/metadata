@@ -1,14 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 08:21:17.089953
-+ Revised: 	2026/11/29 20:09:40.845138
++ Revised: 	2026/12/24 19:29:58.302317
 */
 
 //! Access to the operating system: files (`files`, replaced atomically), the terminal (`terminal`), the text editor
-//! (`editor`), the network (`http`), replacing the program (`install`), random keys and hidden input (`secret`),
+//! (`editor`), the network (`http`), replacing the program (`install`), as an
+//! administrator where that takes one (`elevate`, `vetted`), random keys and hidden input (`secret`),
 //! environment variables, the settings and cache folders, and the clock.
 
 mod editor;
+pub mod elevate;
 mod files;
 mod git;
 pub mod http;
@@ -16,6 +18,7 @@ pub mod install;
 pub mod install_record;
 mod secret;
 mod terminal;
+pub mod vetted;
 
 use std::env;
 use std::path::PathBuf;

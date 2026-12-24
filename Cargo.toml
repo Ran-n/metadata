@@ -34,7 +34,8 @@ semver = "1"
 tempfile = "3"
 
 [lints.rust]
-unsafe_code = "forbid"
+# Only src/platform/elevate.rs has any: Windows runs a program as an administrator through its C interface alone.
+unsafe_code = "deny"
 
 [lints.clippy]
 dbg_macro = "deny"
@@ -60,3 +61,4 @@ panic = "abort"
 
 [target."cfg(windows)".dependencies]
 windows-registry = "0.100.0"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

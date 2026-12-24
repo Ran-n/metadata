@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/28 21:23:10.679974
-+ Revised: 	2026/11/29 20:09:52.197979
++ Revised: 	2026/12/24 19:29:59.430273
 */
 
 //! Runs `app::run` in-process for the `--config` tests: a temporary settings folder, a scripted editor, scripted
@@ -13,7 +13,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use metadata::app::{AutomaticCheck, Context, Editor, Program, Prompt, Replaced, Streams, run};
+use metadata::app::{AutomaticCheck, Context, Download, Editor, Program, Prompt, Replaced, Streams, run};
 use metadata::cli::form::{Form, Key};
 use metadata::cli::tui::{Save, SettingsScreen, run_loop};
 use ratatui::Terminal;
@@ -69,7 +69,7 @@ impl Prompt for Answers {
 pub struct NoProgram;
 
 impl Program for NoProgram {
-    fn replace_with(&mut self, _: &Path, _: &str) -> Result<Replaced, (PathBuf, io::Error)> {
+    fn replace_with(&mut self, _: &Download) -> Result<Replaced, (PathBuf, io::Error)> {
         Err((PathBuf::from("none"), io::Error::other("no program is replaced in these tests")))
     }
 }

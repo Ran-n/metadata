@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:16.404697
-+ Revised: 	2026/11/29 20:09:46.527632
++ Revised: 	2026/12/24 19:29:58.909000
 */
 
 //! Putting a downloaded program in place of the running one, and the folder downloads go to.
@@ -16,12 +16,22 @@ use std::path::{Path, PathBuf};
 use std::process;
 use std::time::{Duration, SystemTime};
 
-/// Replaces the program at `target` with the file `new`, and returns where the old program was moved.
-pub fn swap_in(new: &Path, target: &Path) -> io::Result<PathBuf> {
+/// Whether files can be made beside `target`: access denied means its folder is an administrator's.
+pub fn probe_beside(target: &Path) -> io::Result<()> {
+    let probe = sibling(target, "probe");
+    fs::OpenOptions::new().write(true).create_new(true).open(&probe)?;
+    fs::remove_file(&probe)
+}
+
+/// Replaces the program at `target` with the file `new`, and returns where the old program was moved. Nothing moves
+/// unless `check` accepts the copy made beside `target`, so the bytes checked are the bytes put in place.
+pub fn swap_in(new: &Path, target: &Path, check: &dyn Fn(&Path) -> io::Result<()>) -> io::Result<PathBuf> {
     let beside = sibling(target, "new");
     let old = sibling(target, "old");
-    fs::copy(new, &beside)?;
-    if let Err(error) = make_executable(&beside).and_then(|()| fs::rename(target, &old)) {
+    if let Err(error) = fs::copy(new, &beside) {
+        return Err(cleaned(error, crate::platform::remove_if_present(&beside)));
+    }
+    if let Err(error) = check(&beside).and_then(|()| make_executable(&beside)).and_then(|()| fs::rename(target, &old)) {
         return Err(cleaned(error, fs::remove_file(&beside)));
     }
     if let Err(error) = fs::rename(&beside, target) {

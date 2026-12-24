@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:16.194793
-+ Revised: 	2026/11/29 20:09:40.070768
++ Revised: 	2026/12/24 19:29:57.866812
 */
 
 //! Signature files in minisign's format (<https://jedisct1.github.io/minisign/>), so anyone can check a download
@@ -80,6 +80,27 @@ pub fn statement(version: &str, file: &str, blake3: &str) -> String {
     format!("{STATEMENT_TAG} version:{version} file:{file} blake3:{}", blake3.to_ascii_lowercase())
 }
 
+/// What a release statement names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Statement {
+    pub version: String,
+    pub file: String,
+    /// Lowercase hex.
+    pub blake3: String,
+}
+
+/// The statement `text` makes, or `None` when it isn't exactly what [`statement`] writes.
+pub fn read_statement(text: &str) -> Option<Statement> {
+    let rest = text.strip_prefix(STATEMENT_TAG)?.strip_prefix(" version:")?;
+    let (version, rest) = rest.split_once(" file:")?;
+    let (file, blake3) = rest.split_once(" blake3:")?;
+    (statement(version, file, blake3) == text).then(|| Statement {
+        version: version.to_owned(),
+        file: file.to_owned(),
+        blake3: blake3.to_owned(),
+    })
+}
+
 /// The signature file for a file with BLAKE2b-512 hash `blake2b`, by `secret`, with `comment` as its statement.
 pub fn write(secret: &SecretKey, blake2b: &[u8; 64], comment: &str) -> Result<String, SigError> {
     if comment.contains(['\n', '\r']) {
@@ -122,14 +143,19 @@ pub fn parse(text: &str) -> Result<Signature, SigError> {
 /// The trusted key whose ID `signature` names and that signed its comment, when that comment is `expected`. This is
 /// the check made before a single byte of the program is downloaded.
 pub fn accept(signature: &Signature, keys: &[PublicKey], expected: &str) -> Result<PublicKey, SigError> {
+    let key = signer(signature, keys)?;
+    if signature.trusted_comment == expected { Ok(key) } else { Err(SigError::WrongStatement) }
+}
+
+/// The trusted key whose ID `signature` names and that signed its comment, whatever that comment says.
+pub fn signer(signature: &Signature, keys: &[PublicKey]) -> Result<PublicKey, SigError> {
     let signed = [&signature.file_signature[..], signature.trusted_comment.as_bytes()].concat();
     let comment_signature = Ed25519::from_bytes(&signature.comment_signature);
-    let key = keys
-        .iter()
+    keys.iter()
         .filter(|key| key_id(key) == signature.key_id)
         .find(|key| verifies(key, &signed, &comment_signature))
-        .ok_or(SigError::NotSigned)?;
-    if signature.trusted_comment == expected { Ok(*key) } else { Err(SigError::WrongStatement) }
+        .copied()
+        .ok_or(SigError::NotSigned)
 }
 
 /// Whether `signature` (accepted for `key`) signs a file with BLAKE2b-512 hash `blake2b`: the check made once the
@@ -195,6 +221,16 @@ mod tests {
     #[test]
     fn the_hash_case_in_the_statement_does_not_matter() {
         assert_eq!(statement("1", "f", "ABcd"), "metadata-release-v2 version:1 file:f blake3:abcd");
+    }
+
+    #[test]
+    fn a_statement_reads_back_and_nothing_else_does() {
+        let read = read_statement(&statement("1.0.0", "f", "ab")).expect("a statement");
+        assert_eq!((read.version.as_str(), read.file.as_str(), read.blake3.as_str()), ("1.0.0", "f", "ab"));
+        for text in ["", "metadata-release-v1 version:1 file:f blake3:ab", "metadata-release-v2 version:1 file:f"] {
+            assert_eq!(read_statement(text), None, "{text}");
+        }
+        assert_eq!(read_statement("metadata-release-v2 version:1 file:f blake3:AB"), None);
     }
 
     #[test]

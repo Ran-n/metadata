@@ -1,12 +1,12 @@
 ; ------------------------------------------------------------------------------
 ;+ Authors: 	Ran# <ran.hash@proton.me>
 ;+ Created: 	2026/11/29 20:09:11.916496
-;+ Revised: 	2026/11/29 20:09:33.778214
+;+ Revised: 	2026/12/24 19:29:54.308888
 ; ------------------------------------------------------------------------------
 
-; The Windows installer: installs metadata for the current user only (no administrator), into
-; %LOCALAPPDATA%\Programs\metadata, so the built-in updater can replace the program later. It installs the same
-; program as the portable download, renamed to metadata.exe.
+; The Windows installer: installs metadata for all users, into Program Files, with administrator rights. The dialog,
+; or /CURRENTUSER, installs for this user alone instead, into %LOCALAPPDATA%\Programs\metadata. An update keeps the
+; mode and folder a copy has. It installs the same program as the portable download, renamed to metadata.exe.
 ;
 ; Built by build-installer.ps1, which passes:
 ;   /DAppVersion=X.Y.Z      the version in Cargo.toml
@@ -53,8 +53,13 @@ AppCopyright=Ran#, under the PayBack License (PBL) v2.0
 ; Listed under its plain name: "metadata X.Y.Z" would go stale after an in-app update.
 UninstallDisplayName=metadata
 UninstallDisplayIcon={app}\metadata.exe
-PrivilegesRequired=lowest
-DefaultDirName={userpf}\metadata
+; For all users, and the dialog says so first. "dialog" has to stay: without it Setup ignores UsePreviousPrivileges,
+; which keeps an existing installation in its own mode and folder, and a newer setup run over a copy for one user would
+; add a second copy, for all users.
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog
+UsePreviousPrivileges=yes
+DefaultDirName={autopf}\metadata
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 ArchitecturesAllowed={#Architectures}
@@ -88,66 +93,129 @@ Filename: "{app}\metadata.exe"; Parameters: "--config edit tui"; Description: "O
   Flags: postinstall nowait skipifsilent unchecked
 
 [UninstallDelete]
-; The folder holds only the program and what its updater leaves beside it; the settings live elsewhere and stay.
-Type: filesandordirs; Name: "{app}"
+; What the updater leaves beside the program, by name (platform/install.rs): the folder may have been chosen by hand
+; and hold other files. An administrator's update leaves the old program there until Windows restarts.
+Type: files; Name: "{app}\.metadata.*"
 
 [Code]
+{ PATH is this user's, or the computer's when metadata is installed for all users. The computer's holds what every
+  program and Windows itself needs, so it is never written after a read that failed, and only metadata's own entry
+  is ever added or taken away: every other character, and the value's type, stay as they were. }
+
 const
-  EnvironmentKey = 'Environment';
+  PlainTextOnly = $10000002; { RRF_RT_REG_SZ or RRF_NOEXPAND }
 
-{ Whether Path (a ;-separated list) already names Folder, ignoring case and a trailing backslash. }
-function PathHas(Path, Folder: string): Boolean;
+{ With no buffers it only answers whether the value is there and of the type asked for (0: it is). }
+function RegGetValue(Root: Cardinal; Key, Name: string; Flags: Cardinal; Kind, Data, Size: Cardinal): Integer;
+  external 'RegGetValueW@advapi32.dll stdcall';
+
+function EnvironmentRoot: Integer;
 begin
-  Result := Pos(';' + Lowercase(RemoveBackslashUnlessRoot(Folder)) + ';',
-    ';' + Lowercase(Path) + ';') > 0;
+  if IsAdminInstallMode then
+    Result := HKLM
+  else
+    Result := HKCU;
 end;
 
-procedure AddToPath(Folder: string);
-var
-  Path: string;
+function EnvironmentKey: string;
 begin
-  if not RegQueryStringValue(HKCU, EnvironmentKey, 'Path', Path) then
-    Path := '';
-  if PathHas(Path, Folder) then
-    exit;
-  if (Path <> '') and (Copy(Path, Length(Path), 1) <> ';') then
-    Path := Path + ';';
-  if not RegWriteExpandStringValue(HKCU, EnvironmentKey, 'Path', Path + RemoveBackslashUnlessRoot(Folder)) then
-    RaiseException('Could not add ' + Folder + ' to PATH');
+  if IsAdminInstallMode then
+    Result := 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+  else
+    Result := 'Environment';
 end;
 
-procedure RemoveFromPath(Folder: string);
+{ Reads PATH; a user may have none, which is empty, but the computer always has one. }
+function ReadPath(var Path: string): Boolean;
+begin
+  Path := '';
+  Result := RegQueryStringValue(EnvironmentRoot, EnvironmentKey, 'Path', Path);
+  if not Result and not IsAdminInstallMode then
+    Result := RegKeyExists(HKCU, EnvironmentKey) and not RegValueExists(HKCU, EnvironmentKey, 'Path');
+end;
+
+{ Writes PATH as the type it has. }
+function WritePath(Path: string): Boolean;
 var
-  Path, Entry, Kept: string;
+  Root: Cardinal;
+begin
+  if IsAdminInstallMode then
+    Root := $80000002
+  else
+    Root := $80000001;
+  if RegGetValue(Root, EnvironmentKey, 'Path', PlainTextOnly, 0, 0, 0) = 0 then
+    Result := RegWriteStringValue(EnvironmentRoot, EnvironmentKey, 'Path', Path)
+  else
+    Result := RegWriteExpandStringValue(EnvironmentRoot, EnvironmentKey, 'Path', Path);
+end;
+
+{ Path without its entries for Folder, ignoring case and a trailing backslash; Found says whether it had any. }
+function PathWithout(Path, Folder: string; var Found: Boolean): string;
+var
+  Entry: string;
   Split: Integer;
+  IsFirst, IsLast: Boolean;
 begin
-  if not RegQueryStringValue(HKCU, EnvironmentKey, 'Path', Path) then
-    exit;
-  Kept := '';
-  while Path <> '' do
-  begin
+  Result := '';
+  Found := False;
+  IsFirst := True;
+  repeat
     Split := Pos(';', Path);
-    if Split = 0 then
-    begin
-      Entry := Path;
-      Path := '';
-    end
+    IsLast := Split = 0;
+    if IsLast then
+      Entry := Path
     else
     begin
       Entry := Copy(Path, 1, Split - 1);
       Delete(Path, 1, Split);
     end;
-    if (Entry <> '') and
-      (Lowercase(RemoveBackslashUnlessRoot(Entry)) <> Lowercase(RemoveBackslashUnlessRoot(Folder))) then
+    if CompareText(RemoveBackslashUnlessRoot(Entry), RemoveBackslashUnlessRoot(Folder)) = 0 then
+      Found := True
+    else
     begin
-      if Kept <> '' then
-        Kept := Kept + ';';
-      Kept := Kept + Entry;
+      if not IsFirst then
+        Result := Result + ';';
+      Result := Result + Entry;
+      IsFirst := False;
     end;
+  until IsLast;
+end;
+
+procedure AddToPath(Folder: string);
+var
+  Path, Entry: string;
+  Found: Boolean;
+begin
+  if not ReadPath(Path) then
+    RaiseException('Could not read PATH, so ' + Folder + ' was not added to it');
+  PathWithout(Path, Folder, Found);
+  if Found then
+    exit;
+  Entry := RemoveBackslashUnlessRoot(Folder);
+  { a PATH that ends in a semicolon gets one after the entry too, so taking the entry away gives it back as it was }
+  if (Path <> '') and (Copy(Path, Length(Path), 1) = ';') then
+    Entry := Entry + ';'
+  else if Path <> '' then
+    Entry := ';' + Entry;
+  if not WritePath(Path + Entry) then
+    RaiseException('Could not add ' + Folder + ' to PATH');
+end;
+
+procedure RemoveFromPath(Folder: string);
+var
+  Path, Kept: string;
+  Found, Done: Boolean;
+begin
+  Done := ReadPath(Path);
+  if Done then
+  begin
+    Kept := PathWithout(Path, Folder, Found);
+    if Found then
+      Done := WritePath(Kept);
   end;
-  if not RegWriteExpandStringValue(HKCU, EnvironmentKey, 'Path', Kept) then
+  if not Done then
     SuppressibleMsgBox('Could not remove ' + Folder + ' from PATH: remove it by hand under ' +
-      '"Edit environment variables for your account".', mbError, MB_OK, IDOK);
+      '"Edit the system environment variables".', mbError, MB_OK, IDOK);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

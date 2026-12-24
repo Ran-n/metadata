@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:16.965142
-+ Revised: 	2026/11/29 20:09:35.138671
++ Revised: 	2026/12/24 19:29:56.353695
 */
 
 //! `metadata --update`: checks, and installs a newer release after asking (or at once with `--yes`);
@@ -89,15 +89,15 @@ fn install(
     let downloaded = download::fetch(setup, offer, &mut progress);
     let _ = writeln!(err);
     let file = downloaded.map_err(Failure::Update)?;
-    let replaced = context.program.replace_with(&file, &version);
-    let removed = install::remove_file(&file);
+    let replaced = context.program.replace_with(&file);
+    let removed = install::remove_file(&file.path);
     let replaced = replaced.map_err(|(at, error)| {
         Failure::Update(UpdateError::Replace { at, why: error.to_string(), page: offer.release.page.clone() })
     })?;
     let mut lines = vec![format!("{APP} {version} is installed.")];
     lines.extend(replaced.notes);
     if let Err(error) = removed {
-        lines.push(format!("note: the download {} couldn't be removed: {error}", file.display()));
+        lines.push(format!("note: the download {} couldn't be removed: {error}", file.path.display()));
     }
     Ok(Outcome::Shown(lines))
 }

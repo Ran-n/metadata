@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:16.895373
-+ Revised: 	2026/11/29 20:09:35.409094
++ Revised: 	2026/12/24 19:29:57.624694
 */
 
 //! The verified download. Nothing is fetched before the step above it passes:
@@ -16,11 +16,12 @@
 
 use std::fs::File;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use super::check::{Setup, user_agent};
 use super::messages::UpdateError;
+use crate::app::context::Download;
 use crate::model::update::check::Offer;
 use crate::model::update::signature::hashes::{self, Hasher};
 use crate::model::update::signature::minisign;
@@ -74,8 +75,8 @@ impl Chunks for Body {
 /// Reports bytes received and the declared size.
 pub(in crate::app) type Progress<'a> = &'a mut dyn FnMut(u64, Option<u64>);
 
-/// Downloads and checks `offer`'s program; returns the temporary file holding it.
-pub(in crate::app) fn fetch(setup: &Setup, offer: &Offer, progress: Progress<'_>) -> Result<PathBuf, UpdateError> {
+/// Downloads and checks `offer`'s program; returns the temporary file holding it, with its proof.
+pub(in crate::app) fn fetch(setup: &Setup, offer: &Offer, progress: Progress<'_>) -> Result<Download, UpdateError> {
     let version = offer.release.version.to_string();
     let failed = |why: NetError| UpdateError::Download {
         version: version.clone(),
@@ -86,9 +87,10 @@ pub(in crate::app) fn fetch(setup: &Setup, offer: &Offer, progress: Progress<'_>
     let checksum = small.get(&offer.checksum.url, "text/plain, */*", SMALL_CAP).map_err(failed)?;
     let expected = hashes::parse_b3(&String::from_utf8_lossy(&checksum))
         .ok_or_else(|| failed(NetError::Other("its checksum file can't be read".to_owned())))?;
-    let signature_text = small.get(&offer.signature.url, "text/plain, */*", SMALL_CAP).map_err(failed)?;
+    let signature_file = small.get(&offer.signature.url, "text/plain, */*", SMALL_CAP).map_err(failed)?;
     let not_signed = |_| UpdateError::NotSigned(version.clone());
-    let signature = minisign::parse(&String::from_utf8_lossy(&signature_text)).map_err(not_signed)?;
+    let signature_text = String::from_utf8_lossy(&signature_file).into_owned();
+    let signature = minisign::parse(&signature_text).map_err(not_signed)?;
     let statement = minisign::statement(&version, &offer.binary.name, &expected);
     let key = minisign::accept(&signature, &setup.keys, &statement).map_err(not_signed)?;
     let big = Http::new(&user_agent(), IDLE, setup.scheme).map_err(failed)?;
@@ -107,7 +109,7 @@ pub(in crate::app) fn fetch(setup: &Setup, offer: &Offer, progress: Progress<'_>
         minisign::check_file(&signature, &key, &got.blake2b).map_err(not_signed)
     });
     match checked {
-        Ok(()) => Ok(path),
+        Ok(()) => Ok(Download { path, version, blake3: expected, signature: signature_text }),
         Err(error) => Err(discard(&path, error)),
     }
 }

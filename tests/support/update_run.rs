@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:17.506737
-+ Revised: 	2026/11/29 20:09:53.399355
++ Revised: 	2026/12/24 19:30:00.602222
 */
 
 //! Runs `app::run` in-process as a release build against the fixture release server: a test release key, a scratch
@@ -13,7 +13,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use metadata::app::{AutomaticCheck, Context, Editor, Program, Prompt, Replaced, Streams, run};
+use metadata::app::{AutomaticCheck, Context, Download, Editor, Program, Prompt, Replaced, Streams, run};
 use metadata::cli::form::Form;
 use metadata::cli::tui::{Save, SettingsScreen};
 use metadata::model::update::signature::{self, hashes, minisign};
@@ -206,8 +206,9 @@ struct Scratch {
 }
 
 impl Program for Scratch {
-    fn replace_with(&mut self, new: &Path, _: &str) -> Result<Replaced, (PathBuf, io::Error)> {
-        let old = install::swap_in(new, &self.path).map_err(|error| (self.path.clone(), error))?;
+    fn replace_with(&mut self, new: &Download) -> Result<Replaced, (PathBuf, io::Error)> {
+        let old = install::swap_in(&new.path, &self.path, &|copy| new.check(copy))
+            .map_err(|error| (self.path.clone(), error))?;
         install::remove_file(&old).map_err(|error| (old, error))?;
         Ok(Replaced::default())
     }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 20:04:29.180255
-+ Revised: 	2026/11/29 20:09:56.602267
++ Revised: 	2026/12/24 19:30:01.727449
 */
 
 //! The updater's operating-system side: the HTTP client's limits, swapping the program, download files and the cache
@@ -12,7 +12,8 @@
 mod release_server;
 
 use std::fs;
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use metadata::platform::http::{Http, NetError, Scheme};
@@ -52,7 +53,7 @@ fn swapping_in_replaces_the_target_and_keeps_the_old_one_aside() {
     let (new, target) = (dir.path().join("new"), dir.path().join("program"));
     fs::write(&new, b"new").expect("written");
     fs::write(&target, b"old").expect("written");
-    let old = install::swap_in(&new, &target).expect("swapped");
+    let old = install::swap_in(&new, &target, &|_| Ok(())).expect("swapped");
     assert_eq!((fs::read(&target).expect("there"), fs::read(&old).expect("aside")), (b"new".to_vec(), b"old".to_vec()));
     install::remove_file(&old).expect("removed");
 }
@@ -62,10 +63,34 @@ fn a_missing_program_is_not_swapped_and_leaves_no_copy_beside_it() {
     let dir = tempfile::tempdir().expect("a folder");
     let new = dir.path().join("new");
     fs::write(&new, b"new").expect("written");
-    assert!(install::swap_in(&new, &dir.path().join("program")).is_err());
+    assert!(install::swap_in(&new, &dir.path().join("program"), &|_| Ok(())).is_err());
     let left: Vec<PathBuf> =
         fs::read_dir(dir.path()).expect("the folder").map(|entry| entry.expect("an entry").path()).collect();
     assert_eq!(left, [new]);
+}
+
+#[test]
+fn a_copy_that_is_refused_moves_nothing_and_goes_away() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let (new, target) = (dir.path().join("new"), dir.path().join("program"));
+    fs::write(&new, b"new").expect("written");
+    fs::write(&target, b"old").expect("written");
+    let refuse = |copy: &Path| {
+        assert_eq!(fs::read(copy)?, b"new", "the copy is what gets checked");
+        Err(io::Error::other("changed"))
+    };
+    assert_eq!(install::swap_in(&new, &target, &refuse).expect_err("refused").to_string(), "changed");
+    assert_eq!(fs::read(&target).expect("there"), b"old");
+    assert_eq!(fs::read_dir(dir.path()).expect("the folder").count(), 2);
+}
+
+#[test]
+fn a_folder_that_takes_files_passes_the_write_test_and_keeps_none() {
+    let dir = tempfile::tempdir().expect("a folder");
+    install::probe_beside(&dir.path().join("program")).expect("writable");
+    assert_eq!(fs::read_dir(dir.path()).expect("the folder").count(), 0);
+    let missing = install::probe_beside(&dir.path().join("no").join("program"));
+    assert_eq!(missing.expect_err("no folder").kind(), io::ErrorKind::NotFound);
 }
 
 #[test]

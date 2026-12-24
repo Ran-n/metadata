@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/12/24 04:07:50.124800
++ Revised: 	2026/12/24 19:29:52.327124
 -->
 
 # Changelog
@@ -12,10 +12,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Added updating a copy in a folder only an administrator may write, such as the one installed for all users: Windows
+  asks for permission, and metadata checks the download again before replacing itself.
+
 ### Changed
 
+- Changed the Windows setup to propose installing for all users, into Program Files and the computer's `PATH`, which
+  needs administrator permission; installing only for one user is still offered. A copy already installed keeps the way
+  it was installed.
 - Changed where the checks run: `packaging/ci.sh`, on the PC before each push. A release repeats only the tests on Linux
   and macOS.
+
+### Fixed
+
+- Fixed the Windows setup changing more of `PATH` than its own entry: uninstalling dropped empty entries and turned a
+  plain-text `PATH` into an expandable one, and a `PATH` that couldn't be read was replaced.
 
 ### Removed
 

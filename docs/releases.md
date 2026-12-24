@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/29 17:35:17.574911
-+ Revised: 	2026/12/24 03:22:10.909720
++ Revised: 	2026/12/24 19:29:54.039712
 -->
 
 # Releases
@@ -30,14 +30,16 @@ downloads the portable program for an installed copy too; the setups install tha
 
 ## The setups
 
-Both install for the current user only, without administrator rights or sudo, into a folder the user owns, so the
-updater can replace the program, and both leave the settings when uninstalled.
+The updater can replace what either installs, and both leave the settings when uninstalled.
 
-- **Windows** (Inno Setup 6, `packaging/windows/`): installs into `%LOCALAPPDATA%\Programs\metadata`, adds it to the
-  user's `PATH`, a Start menu shortcut (and, if ticked, a desktop one) that opens the settings screen, and an entry in
+- **Windows** (Inno Setup 6, `packaging/windows/`): installs for all users, with administrator rights, into
+  `C:\Program Files\metadata`, and adds it to the computer's `PATH`. Its first question, or `/CURRENTUSER`, installs for
+  one user instead, without them: into `%LOCALAPPDATA%\Programs\metadata` and that user's `PATH`. Run over an existing
+  installation, it keeps that one's mode and folder. Either way it adds a Start menu shortcut (and, if ticked, a desktop one) that opens the settings screen, and an entry in
   the installed apps named `metadata`, by Breren, with its version. Its application id never changes, so a newer
   setup upgrades in place; after an in-app update the program corrects that entry's version itself.
-- **Linux and macOS** (`packaging/unix/`): a `sh` script carrying the program, installing it as
+- **Linux and macOS** (`packaging/unix/`): a `sh` script carrying the program, installing it for the current user,
+  without sudo, as
   `~/.local/bin/metadata` (or `$XDG_BIN_HOME`, or `METADATA_INSTALL_DIR`) and adding that folder to `PATH` in
   `~/.profile` (and `~/.zprofile` on macOS) when it isn't there; `--uninstall` takes both away again, and so does the
   uninstaller it leaves at `~/.local/share/metadata/uninstall.sh` (the script without the program, uninstalling by
@@ -52,9 +54,10 @@ sh packaging/unix/build-installer.sh linux-x86_64 [--binary <file>] [--out dist]
 sh packaging/unix/test-installer.sh dist/metadata-<v>-linux-x86_64-setup.sh
 ```
 
-The Windows test refuses to run while metadata is installed for the user, since it uses the real Start menu,
-desktop, `PATH` and installed-apps list; it installs into a scratch folder in `target/`, reinstalls, uninstalls and
-fails on anything left behind. The Unix test runs with a scratch home in `target/`, so it never touches a real
+The Windows test refuses to run while metadata is installed, since it uses the real Start menu, desktop, `PATH` and
+installed-apps list. It installs for one user into a scratch folder in `target/`, reinstalls, uninstalls and fails on
+anything left behind or changed in `PATH`; run as an administrator, as the release workflow does, it then does the same
+for all users in Program Files. The Unix test runs with a scratch home in `target/`, so it never touches a real
 installation.
 
 ## Building by hand
