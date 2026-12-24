@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/12/24 19:29:52.327124
++ Revised: 	2026/12/24 20:21:22.361683
 -->
 
 # Changelog
@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Fixed the Windows setup changing more of `PATH` than its own entry: uninstalling dropped empty entries and turned a
   plain-text `PATH` into an expandable one, and a `PATH` that couldn't be read was replaced.
+- Fixed the real-terminal tests failing on a busy computer: they typed before the screen was drawn.
 
 ### Removed
 
