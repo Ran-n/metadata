@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/12/24 23:06:58.736389
++ Revised: 	2026/12/24 23:23:57.039727
 -->
 
 # Changelog
@@ -11,6 +11,8 @@ All notable changes to metadata will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.4.1] - 2026-12-24
 
 The first release with what 0.4.0 lists: 0.4.0 was tagged but never published.
 
