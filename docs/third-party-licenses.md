@@ -25,7 +25,7 @@ metadata is under the PayBack License (PBL) v2.0 (see [LICENSE](../LICENSE)). It
 | bytes | 1.12.2 | MIT |
 | castaway | 0.2.4 | MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
-| chrono | 0.4.45 | MIT OR Apache-2.0 |
+| chrono | 0.4.46 | MIT OR Apache-2.0 |
 | cmov | 0.5.4 | Apache-2.0 OR MIT |
 | combine | 4.6.9 | MIT |
 | compact_str | 0.9.1 | MIT |
@@ -114,7 +114,7 @@ metadata is under the PayBack License (PBL) v2.0 (see [LICENSE](../LICENSE)). It
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
-| pin-project-lite | 0.2.18 | Apache-2.0 OR MIT |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | potential_utf | 0.1.6 | Unicode-3.0 |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
 | quote | 1.0.47 | MIT OR Apache-2.0 |
@@ -141,11 +141,11 @@ metadata is under the PayBack License (PBL) v2.0 (see [LICENSE](../LICENSE)). It
 | security-framework-sys | 2.17.0 | MIT OR Apache-2.0 |
 | self-replace | 1.5.1 | Apache-2.0 |
 | semver | 1.0.28 | MIT OR Apache-2.0 |
-| serde | 1.0.229 | MIT OR Apache-2.0 |
-| serde_core | 1.0.229 | MIT OR Apache-2.0 |
-| serde_derive | 1.0.229 | MIT OR Apache-2.0 |
+| serde | 1.0.230 | MIT OR Apache-2.0 |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 |
+| serde_derive | 1.0.230 | MIT OR Apache-2.0 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 |
-| sha2 | 0.11.2 | MIT OR Apache-2.0 |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 |
 | signal-hook | 0.3.18 | Apache-2.0 OR MIT |
 | signal-hook-mio | 0.2.5 | MIT OR Apache-2.0 |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 |

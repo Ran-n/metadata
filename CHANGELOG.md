@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/12/24 03:22:10.823486
++ Revised: 	2026/12/24 04:07:50.124800
 -->
 
 # Changelog
@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Security
 
 - Updated `serde_json`: a deeply nested answer to the update check could crash the program (RUSTSEC-2026-0650).
+- Updated `serde`, `sha2` and `pin-project-lite`, whose versions in use their authors had withdrawn, and `chrono`.
 
 ## [0.3.0] - 2026-11-30
 
