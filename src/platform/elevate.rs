@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 19:29:51.982558
-+ Revised: 	2026/12/24 19:29:51.982558
++ Revised: 	2026/12/25 02:49:51.413963
 */
 
 //! Running this program again with administrator rights, for a folder only an administrator may write, and the one
@@ -13,6 +13,8 @@ use std::path::Path;
 
 /// The Windows error for a no to the administrator prompt (`ERROR_CANCELLED`).
 const DECLINED: i32 = 1223;
+/// The one it gives where a policy refuses without asking (`ERROR_ACCESS_DISABLED_BY_POLICY`).
+const REFUSED_BY_POLICY: i32 = 1260;
 
 /// Runs `program` with `arguments` as an administrator, waits for it and returns its exit code. A no to the prompt is
 /// an error [`is_declined`] recognises.
@@ -21,9 +23,9 @@ pub fn run(program: &Path, arguments: &[String]) -> io::Result<u32> {
     system::run(program, &line)
 }
 
-/// Whether the elevated run never started because the user said no.
+/// Whether the elevated run never started because the user said no, or a policy says no for them.
 pub fn is_declined(error: &io::Error) -> bool {
-    error.raw_os_error() == Some(DECLINED)
+    matches!(error.raw_os_error(), Some(DECLINED | REFUSED_BY_POLICY))
 }
 
 /// Has the system delete `path` as it next starts. It needs administrator rights.
@@ -65,7 +67,9 @@ mod system {
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
     use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
     use windows_sys::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
-    use windows_sys::Win32::UI::Shell::{SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
+    use windows_sys::Win32::UI::Shell::{
+        SEE_MASK_FLAG_NO_UI, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
     /// `ShellExecuteExW` with the `runas` verb, then a wait without a time limit: the prompt may stay open, and no
@@ -101,7 +105,8 @@ mod system {
         #[expect(unsafe_code, reason = "a zeroed plain-data struct, filled in below")]
         let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
         info.cbSize = u32::try_from(size_of::<SHELLEXECUTEINFOW>()).map_err(io::Error::other)?;
-        info.fMask = SEE_MASK_NOCLOSEPROCESS;
+        // no error box of Windows' own (the prompt still shows): it would hold this call until somebody closes it
+        info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
         info.lpVerb = verb.as_ptr();
         info.lpFile = program.as_ptr();
         info.lpParameters = line.as_ptr();
@@ -162,7 +167,9 @@ mod tests {
 
     #[test]
     fn only_a_no_to_the_prompt_is_declined() {
-        assert!(is_declined(&io::Error::from_raw_os_error(1223)));
+        for code in [1223, 1260] {
+            assert!(is_declined(&io::Error::from_raw_os_error(code)), "{code}");
+        }
         assert!(!is_declined(&io::Error::from(io::ErrorKind::PermissionDenied)));
     }
 }

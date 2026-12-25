@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/26 06:02:28.638298
-+ Revised: 	2026/12/24 23:23:57.039727
++ Revised: 	2026/12/25 02:49:51.328575
 -->
 
 # Changelog
@@ -11,6 +11,11 @@ All notable changes to metadata will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Fixed an update waiting behind an error box of Windows' when administrator permission is refused by a rule of the
+  computer: metadata now says that permission wasn't given.
 
 ## [0.4.1] - 2026-12-24
 
